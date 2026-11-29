@@ -38,8 +38,8 @@ const mocCua = shopId => shopId === SHOP_SHIDAI ? MIN_SHIDAI : MIN_ORDER_DATE;
 const SHOPS = [
   { id: 1022031789, brand: 'CT' },   // Chánh Tâm - Không Gian Tâm Linh Phật Giáo (chính)
   { id: 1943057093, brand: 'CT' },   // Đồ Thờ Nhập Khẩu Chánh Tâm
-  { id: 100965386, brand: 'CT' },    // Đồ Thờ Chánh Tâm
-  { id: 1021966905, brand: 'CT' },   // CHÁNH TÂM - Nội thất đồ thờ cao cấp
+  // 100965386 "Đồ Thờ Chánh Tâm" + 1021966905 "CHÁNH TÂM - Nội thất đồ thờ cao cấp": BỎ 29/11/2026 -- từ ~10h 28/11 Pancake trả
+  // "Cửa hàng không tồn tại" (shop bị xoá / tài khoản mất quyền), cả 2 chưa từng có đơn nào trong hub từ 1/6 -> không mất dữ liệu.
   { id: 1943096391, brand: 'HT' },   // Siêu thị Phật Giáo Hiền Thuỷ (chính)
   { id: 715061393, brand: 'HT' },    // Hiền Thuỷ - Siêu thị đồ thờ
   { id: 408077426, brand: 'HT' },    // Siêu thị Phật Giáo Hiền Thuỷ (trùng tên, hiện 0 đơn)
@@ -59,6 +59,7 @@ async function fetchShopOrders(shopId) {
     if (!json.success) {
       const e = new Error(`Pancake lỗi shop ${shopId} trang ${page}: ${json.message || ('HTTP ' + res.status + ' ' + JSON.stringify(json).slice(0, 200))}`);
       e.tamThoi = res.status >= 500 || res.status === 429;   // lỗi máy chủ Pancake; còn sai / hết hạn token (4xx) thì KHÔNG phải tạm thời
+      e.khongTonTai = /không tồn tại/i.test(String(json.message || ''));   // shop bị xoá / mất quyền
       throw e;
     }
     all = all.concat(json.data || []);
@@ -329,6 +330,9 @@ async function autoB3() {
       console.log(`Shop ${shop.id} (${shop.brand}): ${rows.length} đơn đã upsert.`);
       grandTotal += rows.length;
     } catch (e) {
+      // Shop bị xoá / mất quyền (29/11/2026: 2 shop CT rỗng làm đỏ 10 phút 1 mail suốt 1 ngày): cảnh báo vàng, bỏ qua shop đó,
+      // KHÔNG chặn các shop khác / bước gắn thẻ. Đơn cũ của shop vẫn nằm trong hub. Bỏ shop khỏi SHOPS khi xác nhận.
+      if (e.khongTonTai) { console.log(`::warning::Shop ${shop.id} (${shop.brand}): Pancake báo cửa hàng không tồn tại — bỏ qua shop này.`); continue; }
       console.error(`Shop ${shop.id} (${shop.brand}) LỖI: ${e.message}`);
       errors.push(`Shop ${shop.id} (${shop.brand}): ${e.message}`);
       if (!e.tamThoi) loiThat = true;

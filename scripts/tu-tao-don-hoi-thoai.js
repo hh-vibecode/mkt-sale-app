@@ -4,7 +4,7 @@
 //
 // Quét hội thoại FACEBOOK (inbox + bình luận) có cập nhật từ 28/9/2026 trên các page có shop POS.
 // Zalo cá nhân KHÔNG làm (công Sale). Với mỗi hội thoại có SĐT hợp lệ:
-//   - SĐT đã có ở bất kỳ đâu (app, Kiot, đơn Pancake cũ ở 1 trong 10 shop) = KHÁCH CŨ -> không tạo gì,
+//   - SĐT đã có ở bất kỳ đâu (app, Kiot, đơn Pancake cũ ở 1 trong các shop) = KHÁCH CŨ -> không tạo gì,
 //     chỉ gắn thẻ KH SỈ / KH LẺ nếu khách POS cũ còn thiếu thẻ ("trùng có data rồi thì đừng sờ").
 //   - Còn lại = KHÁCH MỚI -> tạo 1 đơn trắng (trạng thái Mới) trên shop của page, nối đúng hội thoại, gắn thẻ:
 //     thẻ hội thoại có KH SỈ / KH LẺ thì theo đó, không thì page Shidai = KH SỈ, page khác = KH LẺ.
@@ -34,7 +34,8 @@ const PAGE_SHOP = {
   '107792638827892': 715061393,     // Hiền Thủy - Siêu Thị Đồ Thờ
   '100667699549693': 408040224,     // Nến Bơ - Tự Tại Viên
 };
-const SHOPS = [1022031789, 1943057093, 100965386, 1021966905, 1943096391, 715061393, 408077426, SHIDAI, 408040224, 1329071685];
+// 100965386 + 1021966905 (CT3, CT4) bỏ 29/11/2026: Pancake báo cửa hàng không tồn tại
+const SHOPS = [1022031789, 1943057093, 1943096391, 715061393, 408077426, SHIDAI, 408040224, 1329071685];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const l9 = s => { const d = String(s || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
@@ -169,7 +170,7 @@ function mocGanNhat(now) {                                   // mốc 6h/18h VN 
     h.so.forEach(s => daChon.add(s));
     (h.so.some(s => coRoi.has(l9(s))) ? cu : moi).push(h);
   }
-  // khách "mới" với app nhưng đã có khách POS ở 1 trong 10 shop (đơn Pancake cũ app không lưu) -> khách cũ
+  // khách "mới" với app nhưng đã có khách POS ở 1 trong các shop (đơn Pancake cũ app không lưu) -> khách cũ
   for (const h of moi.slice()) {
     for (const shop of SHOPS) {
       const j = await lay(pos(`shops/${shop}/customers?search=${h.so[0]}`));
