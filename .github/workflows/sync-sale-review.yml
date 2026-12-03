@@ -23,10 +23,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      # KHOÁ PANCAKE LẤY TỪ SUPABASE VAULT (anh Hải 03/12/2026: đỡ phải dán lại secret GitHub mỗi lần Pancake huỷ phiên).
+      # Đổi khoá: scripts/doi-khoa-pancake.ps1. Supabase lỗi thì các bước tự dùng secret GitHub PANCAKE_SESSION_TOKEN (dự phòng).
+      - name: Lấy khoá Pancake từ Supabase
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/lay-khoa-pancake.js
 
       - name: Crawl hội thoại Pancake
         env:
-          PANCAKE_SESSION_TOKEN: ${{ secrets.PANCAKE_SESSION_TOKEN }}
+          PANCAKE_SESSION_TOKEN: ${{ env.PANCAKE_KHOA || secrets.PANCAKE_SESSION_TOKEN }}
           FROM: ${{ github.event.inputs.from }}
           TO: ${{ github.event.inputs.to }}
         run: node scripts/crawl-pancake.js

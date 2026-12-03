@@ -36,7 +36,7 @@ async function khoaHong() {   // true = hỏng chắc chắn, false = dùng đư
     if (daBao) { console.log(`Khoá Pancake vẫn hỏng (đã báo lúc ${dau.luc}) — bỏ qua các bước Pancake, không báo lại.`); return; }
     await fetch(`${SB}/rest/v1/job_moc?on_conflict=ten`, { method: 'POST', headers: { ...H, Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify([{ ten: TEN, luc: new Date().toISOString(), ghi_chu: 'hỏng' }]) });
-    console.error('KHOÁ PANCAKE HỎNG (access_token is invalid): cần lấy khoá mới, thay secret PANCAKE_SESSION_TOKEN ở GitHub (mkt-sale-app + qc-cskh).'
+    console.error('KHOÁ PANCAKE HỎNG (access_token is invalid): cần lấy khoá mới: anh copy khoá vào clipboard, Claude chạy scripts/doi-khoa-pancake.ps1 (thay Supabase Vault — job này đọc từ đó từ 03/12/2026; repo qc-cskh vẫn dùng secret GitHub riêng).'
       + ' Chỉ báo 1 lần này; các lượt sau tự bỏ qua bước Pancake cho tới khi khoá chạy lại.');
     process.exit(1);
   }

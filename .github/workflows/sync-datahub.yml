@@ -26,6 +26,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: '20'}
+      # KHOÁ PANCAKE LẤY TỪ SUPABASE VAULT (anh Hải 03/12/2026: đỡ phải dán lại secret GitHub mỗi lần Pancake huỷ phiên).
+      # Đổi khoá: scripts/doi-khoa-pancake.ps1. Supabase lỗi thì các bước tự dùng secret GitHub PANCAKE_SESSION_TOKEN (dự phòng).
+      - name: Lấy khoá Pancake từ Supabase
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/lay-khoa-pancake.js
       # Chặn lỗi đọc thiếu dữ liệu: PostgREST trả tối đa 1000 dòng/lần, quên phân trang là âm thầm sai số.
       - name: Kiểm tra phân trang khi đọc Supabase
         run: node scripts/check-pagination.js
@@ -34,7 +40,7 @@ jobs:
       - name: Kiểm khoá Pancake (hỏng thì chỉ báo 1 lần)
         id: token
         env:
-          PANCAKE_SESSION_TOKEN: ${{ secrets.PANCAKE_SESSION_TOKEN }}
+          PANCAKE_SESSION_TOKEN: ${{ env.PANCAKE_KHOA || secrets.PANCAKE_SESSION_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/kiem-token-pancake.js
       # Khách để lại SĐT trong hội thoại FB (Sỉ + Lẻ) từ 28/9/2026: khách mới -> tự tạo đơn trắng + gắn thẻ,
@@ -44,7 +50,7 @@ jobs:
         if: steps.token.outputs.ok == 'true'
         continue-on-error: true
         env:
-          PANCAKE_SESSION_TOKEN: ${{ secrets.PANCAKE_SESSION_TOKEN }}
+          PANCAKE_SESSION_TOKEN: ${{ env.PANCAKE_KHOA || secrets.PANCAKE_SESSION_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/tu-tao-don-hoi-thoai.js
       # Gắn THẺ KHÁCH Pancake (POS) theo đánh giá QC (anh Hải 23/11/2026): LEAD TIỀM NĂNG / LEAD ĐẠT, mỗi hội thoại 1 lần lúc đầu,
@@ -55,7 +61,7 @@ jobs:
         continue-on-error: true
         env:
           TAO_DON: '1'
-          PANCAKE_SESSION_TOKEN: ${{ secrets.PANCAKE_SESSION_TOKEN }}
+          PANCAKE_SESSION_TOKEN: ${{ env.PANCAKE_KHOA || secrets.PANCAKE_SESSION_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/gan-the-qc.js
       # Tự chuyển khách tiềm năng -> "Không tiềm năng" + thẻ khách LEAD ĐẠT sau 7 ngày Sale nhắn mà khách im / chưa SĐT (anh Hải 23/11/2026),
@@ -64,13 +70,13 @@ jobs:
         if: steps.token.outputs.ok == 'true'
         continue-on-error: true
         env:
-          PANCAKE_SESSION_TOKEN: ${{ secrets.PANCAKE_SESSION_TOKEN }}
+          PANCAKE_SESSION_TOKEN: ${{ env.PANCAKE_KHOA || secrets.PANCAKE_SESSION_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/tu-khong-tiem-nang.js
       - name: Sync đơn hàng Pancake -> Supabase
         if: steps.token.outputs.ok == 'true'
         env:
-          PANCAKE_SESSION_TOKEN: ${{ secrets.PANCAKE_SESSION_TOKEN }}
+          PANCAKE_SESSION_TOKEN: ${{ env.PANCAKE_KHOA || secrets.PANCAKE_SESSION_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BACKFILL: ${{ (github.event.schedule == '5 0 * * *' || inputs.backfill) && '1' || '0' }}
         run: node scripts/sync-datahub-pancake.js
