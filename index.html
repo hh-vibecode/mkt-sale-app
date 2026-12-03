@@ -7550,7 +7550,30 @@ function rptSlThanhHangLoat(){
       +rptSlSaleOptsHtml('')+'</select>'
       +'<button onclick="rptSlHangLoat(\'sale\',this)" class="refresh-btn" style="margin:0;padding:5px 12px;font-size:11.5px">Áp dụng</button></span>':'')
     +(dashGiaoViec()?'<button onclick="rptSlGiaoViecForm([...rptSlChonDs()])" style="margin:0;padding:5px 12px;font-size:11.5px;border:1.5px solid var(--red);background:var(--surface);color:var(--red);border-radius:7px;font-weight:800;cursor:pointer;font-family:var(--font)">Giao việc</button>':'')
+    +(c.size>1?'<button onclick="rptSlGopChon(this)" title="Gộp các khách đã chọn thành 1 hồ sơ, lấy thông tin Kiot làm chính" style="margin:0;padding:5px 12px;font-size:11.5px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:7px;font-weight:800;cursor:pointer;font-family:var(--font)">Gộp khách</button>':'')
     +'<button onclick="rptSlBoChon()" class="btn-ghost" style="margin:0 0 0 auto;padding:5px 12px;font-size:11.5px">Bỏ chọn</button></div>';
+}
+// GỘP KHÁCH NGAY Ở MASTER (anh Hải 03/12/2026: "cho gộp luôn khách ở đây đi, ưu tiên lấy thông tin data kiot để lên, ô nào trống mà cái kia
+// có thì tự bù"): cùng cơ chế Hợp nhất ở Daily Task (saleretail_manual.gop_vao, tách lại được ở Daily Task > Nghi trùng). Hồ sơ chính = khách có
+// Mã KH Kiot (nhiều khách có mã: nhiều đơn Kiot hơn, rồi tạo trước); không ai có mã -> khách Online, tạo trước.
+async function rptSlGopChon(el){
+  const ids=[...rptSlChonDs()],ds=rptSlBuildMaster().filter(r=>ids.includes(r.leadId));
+  if(ds.length<2)return alert('Chọn ít nhất 2 khách để gộp.');
+  if(ds.length>5)return alert('Mỗi lần gộp tối đa 5 khách, kiểm lại danh sách đã chọn.');
+  const onl=r=>/online/i.test(r.nguon||'Online')?1:0,don=r=>(r.kords||[]).length+(r.repeatOrds||[]).length;
+  ds.sort((a,b)=>(b.kh?1:0)-(a.kh?1:0)||(a.kh?don(b)-don(a):onl(b)-onl(a))||String(a.created||'').localeCompare(String(b.created||'')));
+  const chinh=ds[0],phu=ds.slice(1),ten=r=>r.name+' ('+(r.kh||r.leadId)+')',ma=[...new Set(ds.map(r=>r.kh).filter(Boolean))];
+  if(!confirm('Gộp '+ds.length+' khách thành 1?\n\nHồ sơ chính: '+ten(chinh)+'\nGộp vào: '+phu.map(ten).join(', ')
+    +(ma.length>1?'\n\nCHÚ Ý: các khách này có '+ma.length+' Mã KH khác nhau ('+ma.join(', ')+'). Chỉ gộp khi chắc chắn là cùng 1 người.':'')
+    +'\n\nÔ nào trống sẽ lấy từ khách kia. Tách lại được ở Daily Task > Nghi trùng.'))return;
+  if(el){el.disabled=true;el.textContent='Đang gộp…';}
+  try{
+    // hồ sơ chính từng được gộp vào 1 trong các khách phụ -> gỡ dấu cũ, không thì 2 dòng trỏ vào nhau
+    const idPhu=new Set(phu.flatMap(rptSlIdsCua));
+    for(const id of rptSlIdsCua(chinh))if(idPhu.has((rptSlManual[id]||{}).gop_vao))await rptSlSaveManual(id,{gop_vao:null});
+    for(const r of phu){await rptSlSaveManual(r.leadId,{gop_vao:chinh.leadId});logAct('U','saleretail_manual',r.leadId,r.name,'Hợp nhất khách','',chinh.leadId);}
+    rptSlChonDs().clear();window._kiotOrdByCode=null;rptSlXoaCache();rptSlRender();
+  }catch(err){if(el){el.disabled=false;el.textContent='Gộp khách';}rptBaoLoi('Gộp khách',err);}
 }
 async function rptSlHangLoat(loai,el){
   const ids=[...rptSlChonDs()];if(!ids.length)return;
@@ -8352,10 +8375,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='03/12 15:34';
+const APP_VERSION='03/12 15:37';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=630;
+const APP_BAN=631;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -10230,6 +10253,10 @@ function rptSlBuildMasterRaw(){
     ['staff','kenh','diaChi','content','careDate','manualStatus'].forEach(f=>{
       if(!keep[f])keep[f]=rest.map(r=>r[f]).filter(Boolean)[0]||keep[f];
     });
+    // BÙ Ô TRỐNG (anh Hải 03/12/2026: "ô nào trống mà cái kia có thì tự bù vào cho nhau"): dòng chính là khách Kiot thì không có hội thoại / quảng cáo
+    ['adId','source','shop','kiotName','custType','careForm'].forEach(f=>{if(!keep[f])keep[f]=rest.map(r=>r[f]).filter(Boolean)[0]||keep[f];});
+    if(!keep.convId){const c=rest.filter(r=>r.convId).sort((a,b)=>String(b.lastChat||'').localeCompare(String(a.lastChat||'')))[0];if(c){keep.convId=c.convId;keep.pageId=c.pageId;}}
+    keep.lastChat=g.map(r=>r.lastChat).filter(Boolean).sort().pop()||'';
     keep.potential=Math.max(...g.map(r=>r.potential||0));
     const touches=g.map(r=>r.lastTouch).filter(Boolean).sort();
     keep.lastTouch=touches[touches.length-1]||keep.lastTouch;
