@@ -247,6 +247,9 @@ td.name{max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:700;f
 .loading{text-align:center;padding:60px 20px;color:var(--muted)}
 .spin{display:inline-block;width:30px;height:30px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin-bottom:12px}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* Nút đỏ nhấp nháy cạnh logo khi token chết (anh Hải 03/12/2026) */
+@keyframes tokenNhay{0%,100%{background:#dc2626;box-shadow:0 0 0 0 rgba(239,68,68,.75)}50%{background:#7f1d1d;box-shadow:0 0 0 7px rgba(239,68,68,0)}}
+.token-die{margin-left:8px;padding:5px 12px;border:none;border-radius:999px;background:#dc2626;color:#fff;font:800 11.5px var(--font);white-space:nowrap;cursor:pointer;animation:tokenNhay 1s ease-in-out infinite}
 .err-box{background:var(--red-l);border:1.5px solid #fecaca;border-radius:12px;padding:18px 22px;color:var(--red);font-size:13px;margin:16px 0;font-weight:600}
 /* ── HUBSPOT: thanh trên + thanh menu xanh than, mục chọn có vạch cam bên trái ── */
 .topbar{background:var(--nav-bg);border-bottom:1px solid var(--nav-line);box-shadow:none}
@@ -497,6 +500,7 @@ a.cv-lk:hover{color:var(--accent);text-decoration:underline}
   <button class="sb-toggle" onclick="toggleSidebar()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="top-logo">
     <span class="top-logo-text">APP <span>MKT/SALE</span></span>
+    <span id="tokenDie"></span>
   </div>
   <div class="topbar-right">
   <span id="dangXem" style="display:flex;align-items:center"></span>
@@ -8375,10 +8379,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='03/12 15:37';
+const APP_VERSION='03/12 15:52';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=631;
+const APP_BAN=632;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -8417,12 +8421,44 @@ const DATA_MOI_NGUON=[['Data Hub - Pancake POS','Pancake'],['KiotViet - Đơn đ
 async function dataMoiTai(){
   const el=document.getElementById('dataMoi');if(!el)return;
   try{
-    const ds=await sbFetchAll('sync_log','select=source,finished_at&status=eq.success&order=finished_at.desc&limit=80');
-    const gan={};ds.forEach(x=>{if(x.finished_at&&!gan[x.source])gan[x.source]=x.finished_at;});
+    // đọc RIÊNG từng nguồn (03/12/2026): trước lấy chung 80 lượt gần nhất -> nguồn chết quá nửa ngày rơi khỏi danh sách, ô bị ẨN thay vì tô cam
+    tokenKiem();
+    const gan={};await Promise.all(DATA_MOI_NGUON.map(async([s])=>{
+      const x=(await sbFetchAll('sync_log','select=finished_at&status=eq.success&finished_at=not.is.null&source=eq.'+encodeURIComponent(s)+'&order=finished_at.desc&limit=1'))[0];
+      if(x)gan[s]=x.finished_at;}));
     const co=DATA_MOI_NGUON.filter(([s])=>gan[s]);if(!co.length){el.textContent='';window._dataMoi=null;return;}
     window._dataMoi={moi:co.filter(([s])=>s!=='MKT - Meta Ads').map(([s])=>gan[s]).sort().pop()||gan[co[0][0]],ds:co.map(([s,n])=>[n,gan[s]])};
     dataMoiVe();
   }catch(e){}
+}
+// NÚT ĐỎ NHẤP NHÁY "! token … die" CẠNH LOGO (anh Hải 03/12/2026: "để t còn biết, chứ hỏi ra mới biết chết thì hỏng", "sau cứ token cái gì có
+// vấn đề m gắn lên đấy cho t"). Chỉ Admin thấy, hỏi lại mỗi 5 phút cùng dataMoiTai, sống lại là tự tắt. THÊM TOKEN MỚI: thêm 1 dòng TOKEN_DS
+// [tên, nguồn sync_log, mẫu câu lỗi token] -- lượt gần nhất của nguồn đó lỗi đúng mẫu = token chết (lỗi mạng / máy chủ không tính).
+const TOKEN_DS=[['Pancake','Data Hub - Pancake POS',/access_token is invalid|token.{0,20}(invalid|expired|hết hạn)/i],
+  ['Kiot','KiotViet - Đơn đặt hàng',/KiotViet token lỗi|lỗi 401/i],
+  ['Meta','MKT - Meta Ads',/\(code (190|102)\)|validating access token|access token.{0,40}(invalid|expired)/i]];
+async function tokenKiem(){
+  const o=document.getElementById('tokenDie');if(!o)return;
+  if(!dashToanQuyen()){o.innerHTML='';return;}
+  const chet=[];
+  try{
+    await Promise.all(TOKEN_DS.map(async([ten,nguon,mau])=>{
+      const x=(await sbFetchAll('sync_log','select=status,started_at,error_message&status=neq.running&source=eq.'+encodeURIComponent(nguon)+'&order=started_at.desc&limit=1'))[0];
+      let luc=x&&x.status==='failed'&&mau.test(x.error_message||'')?x.started_at:'';
+      // Pancake: job GitHub còn ghi dấu riêng khi khoá hỏng (scripts/kiem-token-pancake.js), sau dấu chưa có lượt nào thành công
+      if(ten==='Pancake'&&!luc){const j=(await sbFetchAll('job_moc','select=luc,ghi_chu&ten=eq.pancake-token-hong&limit=1'))[0];
+        if(j&&j.ghi_chu==='hỏng'&&!(x&&x.status==='success'&&new Date(x.started_at)>new Date(j.luc)))luc=j.luc;}
+      if(luc)chet.push([ten,luc]);}));
+    // Token GitHub (Edge sync-now) chết thì KHÔNG job nào chạy nên không có lỗi để đọc: quá 2 tiếng không có lượt Kiot nào bắt đầu (bình thường tối đa ~1,5 tiếng)
+    const k=(await sbFetchAll('sync_log','select=started_at&source=eq.'+encodeURIComponent('KiotViet - Đơn đặt hàng')+'&order=started_at.desc&limit=1'))[0];
+    if(k&&Date.now()-new Date(k.started_at).getTime()>2*3600e3)chet.push(['GitHub',k.started_at]);
+  }catch(e){return;}   // mạng chập: giữ nguyên trạng thái đang hiện
+  o.innerHTML=chet.sort().map(([ten,luc])=>'<button class="token-die" onclick="tokenBam(\''+ten+'\',\''+luc+'\')">! token '+ten+' die</button>').join('');
+}
+function tokenBam(ten,luc){
+  alert('Token '+ten+(ten==='GitHub'?' có thể đã chết: không job đồng bộ nào chạy từ ':' chết từ ')
+    +new Date(luc).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})
+    +(ten==='Pancake'?'\n\nCopy khoá Pancake mới rồi nhắn Claude "khoá trong clipboard".':'\n\nNhắn Claude xử lý.'));
 }
 // "Data làm mới X phút trước" (anh Hải 08/10/2026: đừng ghi giờ, ghi bao lâu trước). Đếm lại mỗi phút, không tải lại.
 function dataMoiTruoc(t){const p=Math.max(0,Math.floor((Date.now()-new Date(t).getTime())/60000));
