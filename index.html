@@ -4443,7 +4443,9 @@ function rptOnlXungHo(r){
 }
 // Chi tiêu Meta theo tỉnh / tuổi - giới tính trong kỳ (chỉ tải đúng khoảng ngày đang lọc). Bảng chưa có / lỗi -> null, tab vẫn chạy.
 async function mktLoadVung(){
-  const R=modRanges.tonghop||{},k=(R.from||'')+'|'+(R.to||'');
+  // modRange (không đọc thẳng modRanges): chưa bấm chọn ngày thì vẫn là kỳ mặc định THÁNG NÀY -- 3/12/2026 đọc thẳng nên kỳ mặc định
+  // không lọc ngày, bảng tỉnh cộng chi tiêu từ 1/6 (Miền Bắc 172 tr trong khi cả kỳ chỉ 6,98 tr). Monsieur Claude.
+  const R=modRange('tonghop'),k=(R.from||'')+'|'+(R.to||'');
   if(window._mktVung&&window._mktVung.k===k&&Date.now()-window._mktVung.luc<10*60e3)return;
   let q='select=ngay,brand,loai,khoa,spend,impressions,messages&order=ngay,brand,loai,khoa';
   if(R.from)q+='&ngay=gte.'+R.from;if(R.to)q+='&ngay=lte.'+R.to;
@@ -8320,10 +8322,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='28/11 16:49';
+const APP_VERSION='03/12 13:56';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=625;
+const APP_BAN=626;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
