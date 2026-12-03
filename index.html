@@ -4457,27 +4457,14 @@ async function mktLoadVung(){
   try{window._mktVung={k,luc:Date.now(),rows:await sbFetchAll('mkt_spend_vung',q)};}
   catch(e){console.warn('mktLoadVung',e);window._mktVung={k,luc:Date.now(),rows:null};}
 }
-// ĐƠN HUỶ + TRẢ HÀNG KIOT trong kỳ (anh Hải 03/12/2026: "thêm dữ liệu đơn hoàn huỷ tương ứng", "lấy từ Kiot", "lấy luôn hoàn huỷ trong
-// CSDL của kế toán"): hàm mkt_huy_tra đọc bảng Kế toán kéo Kiot định kỳ (kt_kiot_dat_hang / hoa_don / tra_hang), app chỉ đọc
-// (supabase-schema-mkt-tra-hang.sql). ĐỊNH NGHĨA THEO KẾ TOÁN (luật anh chốt 22/10, Kế toán xác nhận 03/12): huy_coc = đơn đặt huỷ CÓ cọc · huy_cod = đi COD khách trả lại · hoan = phiếu trả hàng Đã trả. Báo giá huỷ (không cọc) KHÔNG phải đơn huỷ. Lỗi -> null, tab vẫn chạy.
-async function mktLoadHuyTra(){
-  const R=modRange('tonghop'),k=(R.from||'')+'|'+(R.to||'');
-  if(window._mktHuyTra&&window._mktHuyTra.k===k&&Date.now()-window._mktHuyTra.luc<10*60e3)return;
-  const q=[R.from?'tu='+R.from:'',R.to?'den='+R.to:''].filter(Boolean).join('&');
-  const keo=fetch(SUPABASE_URL+'/rest/v1/rpc/mkt_huy_tra_keo',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:'{}'})
-    .then(r=>r.ok?r.json():null).catch(()=>null);
-  try{const [rows,luc]=await Promise.all([sbFetchAll('rpc/mkt_huy_tra',q),keo]);window._mktHuyTra={k,luc:Date.now(),rows,keo:luc};}
-  catch(e){console.warn('mktLoadHuyTra',e);window._mktHuyTra={k,luc:Date.now(),rows:null,keo:null};}
-}
 // Dòng "Cập nhật" của tab Nhân khẩu học Online (anh Hải 03/12/2026: "dữ liệu cập nhật mới từ mấy giờ ngày bao nhiêu"): giờ + ngày VN
-// của lượt đồng bộ thành công gần nhất từng nguồn (sync_log, cùng nguồn với "Data làm mới" thanh trên) + giờ Kế toán kéo Kiot (huỷ / trả).
-// Nguồn quá hạn (ngưỡng như Cảnh báo dữ liệu: Pancake 45 phút, Kiot 60 phút, Meta 26 giờ, Kế toán 3 giờ) tô cam.
+// của lượt đồng bộ thành công gần nhất từng nguồn (sync_log, cùng nguồn với "Data làm mới" thanh trên).
+// Nguồn quá hạn (ngưỡng như Cảnh báo dữ liệu: Pancake 45 phút, Kiot 60 phút, Meta 26 giờ) tô cam.
 function rptOnlCapNhatHtml(){
-  const d=window._dataMoi,ds=d&&d.ds?d.ds.slice():[],ht=window._mktHuyTra;
+  const d=window._dataMoi,ds=d&&d.ds?d.ds:[];
   const gio=t=>{const x=new Date(t);return x.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})+' · '
     +x.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'});};
-  const han={'Pancake':45,'Kiot đơn':60,'Kiot HĐ':60,'Meta':26*60,'Kế toán (huỷ / trả)':180};
-  if(ht&&ht.keo)ds.push(['Kế toán (huỷ / trả)',ht.keo]);
+  const han={'Pancake':45,'Kiot đơn':60,'Kiot HĐ':60,'Meta':26*60};
   if(!ds.length)return '<span style="color:var(--muted)">đang tải…</span>';
   return ds.map(([n,t])=>{const tre=(Date.now()-new Date(t).getTime())/60000>(han[n]||60);
     return '<span title="'+n+': '+dataMoiTruoc(t)+'" style="display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border-radius:999px;border:1px solid '
@@ -4488,28 +4475,11 @@ function rptOnlCapNhatHtml(){
 function rptOnlTinhMeta(v){const t=rptTimTinh(String(v||'').replace(/\b(province|city)\b/ig,' '),false);return t?rptTinhMoi(t):'';}
 function rptOnlHtml(){
   const cu=window._rptSlType,cuK=window._kiotOrdByCode,bLoc=rptBrand('tonghop');let ds=[];
-  // Huỷ / trả hàng Kiot (bảng Kế toán, mktLoadHuyTra) của KHÁCH ONLINE: Mã KH trên phiếu -> khách Online (cùng luật nguồn khách, Lẻ + Sỉ,
-  // cả khách chưa có doanh thu trong kỳ). Brand = page của khách; khách không rõ page -> cửa hàng (chi nhánh) ra phiếu đó. Monsieur Claude.
-  const htD=window._mktHuyTra,htRows=htD&&htD.rows;let hts=[];const htDa=new Set();
   window._rptSlCaMuaLai=true;
   try{['Lẻ','Sỉ'].forEach(t=>{window._rptSlType=t;window._kiotOrdByCode=null;rptSlXoaCache();
     rptSlPeriod().forEach(r=>{if(/offline/i.test(r.nguon||''))return;const tien=rptSlTienOnlNguon(r);if(!(tien>0))return;const pg=rptOnlPage(r);
-      ds.push({r,doi:t,tien,pg,parts:pg.theoCH?rptOnlChiaDon(r,pg,tien):[{b:pg.b,tien}]});});
-    if(htRows&&htRows.length){
-      const theoMa={},pgs=new Map();
-      // Mã KH của khách: ô Mã KH + khách Kiot đã nối, rồi tới Mã KH trên các đơn đã nối vào hồ sơ (gộp theo SĐT: hồ sơ Pancake chưa có
-      // Mã KH nhưng có đơn Kiot -- đối chiếu 03/12 sót DH002221.02 / DH002566 nếu chỉ lấy ô Mã KH).
-      const ol=rptSlBuildMaster().filter(r=>!/offline/i.test(r.nguon||''));
-      ol.forEach(r=>[r.kh].concat((r.kiotCusts||[]).map(c=>c&&c.code)).forEach(c=>{if(c&&!theoMa[c])theoMa[c]=r;}));
-      ol.forEach(r=>[].concat(r.kords||[],r.repeatOrds||[],r.staleOrds||[]).forEach(o=>{const c=o&&o.customer_code;if(c&&!theoMa[c])theoMa[c]=r;}));
-      htRows.forEach(h=>{const r=h.khach_ma&&theoMa[h.khach_ma],id=h.loai+'|'+h.ma;if(!r||htDa.has(id))return;htDa.add(id);
-        if(!pgs.has(r))pgs.set(r,rptOnlPage(r));const pg=pgs.get(r);let b=pg.b;
-        if(pg.theoCH||b==='?'){const x=rptSlBrandPhanBo({branch_name:h.chi_nhanh,sale_channel:''},r);if(RPT_ONL_BRAND.some(y=>y[0]===x))b=x;}
-        hts.push({h,r,doi:t,b,tien:Number(h.tien||0)});});
-    }});}
+      ds.push({r,doi:t,tien,pg,parts:pg.theoCH?rptOnlChiaDon(r,pg,tien):[{b:pg.b,tien}]});});});}
   finally{window._rptSlCaMuaLai=false;window._rptSlType=cu;window._kiotOrdByCode=cuK;rptSlXoaCache();}
-  if(bLoc)hts=hts.filter(x=>x.b===bLoc);
-  const huy=hts.filter(x=>/^huy/.test(x.h.loai)),tra=hts.filter(x=>x.h.loai==='hoan');   // luật Kế toán 22/10: huỷ = cọc rồi không lấy / COD khách trả lại; hoàn = phiếu trả hàng
   // cách cũ (chi nhánh Kiot) để so: chia tiền khách theo tỉ lệ rptSlTienTheoBrand
   ds.forEach(x=>{const p=rptSlTienTheoBrand(x.r),t=p.reduce((s,y)=>s+y.tien,0);x.cn=p.map(y=>({b:y.b||'?',tien:t?x.tien*y.tien/t:0}));});
   // Phần của 1 brand: khách không rõ page mua nhiều cửa hàng chỉ lấy đúng tiền các đơn của cửa hàng đó (chia theo từng đơn, 28/11).
@@ -4533,14 +4503,6 @@ function rptOnlHtml(){
       rptSlTinhHtml(x.r)||'—',rptSlSaleHien(x.r.staff),vnd(x.tien)]),keys:a.map(x=>x.r.key),loais:a.map(x=>x.doi)};
     return 'onclick="rptSlShow(\''+key+'\')" style="cursor:pointer;'+(st||'')+'" title="Bấm để xem danh sách khách"';};
   const o=(v,b)=>'<td class="num"'+(b?' style="font-weight:800"':'')+'>'+v+'</td>';
-  const HT_LOAI={huy_coc:'Huỷ · đã cọc không lấy',huy_cod:'Huỷ · COD khách trả lại',hoan:'Hoàn · phiếu trả hàng'};
-  const ngayVN=t=>t?new Date(t).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Ho_Chi_Minh'}):'';
-  const dangHt=(key,title,a)=>{a=a.slice().sort((x,y)=>String(y.h.ngay).localeCompare(String(x.h.ngay)));
-    window._rptSlLists[key]={title:title+' · '+num(a.length)+' phiếu · '+vnd(sum(a,x=>x.tien)),cols:['Đội','Loại','Mã phiếu','Ngày','Chi nhánh','NV bán','Mã','Họ tên','Brand theo page','Tiền'],
-      rows:a.map(x=>[x.doi,HT_LOAI[x.h.loai]||x.h.loai,e(x.h.ma)+(x.h.goc?'<div style="color:var(--muted);font-size:11px">từ '+e(x.h.goc)+'</div>':''),ngayVN(x.h.ngay),e(x.h.chi_nhanh),
-        e(x.h.nv_ban||''),e(x.h.khach_ma),e(x.r.name)+rptSlSaoVip(x.r),e((RPT_ONL_BRAND.find(b=>b[0]===x.b)||[0,'?'])[1]),vnd(x.tien)]),keys:a.map(x=>x.r.key),loais:a.map(x=>x.doi)};
-    return 'onclick="event.stopPropagation();rptSlShow(\''+key+'\')" style="cursor:pointer" title="'+num(a.length)+' phiếu · bấm để xem danh sách"';};
-  const oHt=(key,title,a)=>a.length?'<td class="num" '+dangHt(key,title,a)+'>'+vnd(sum(a,x=>x.tien))+'</td>':'<td class="num">—</td>';
   // Bố cục (anh Hải 03/12/2026 "lộn xộn, thò ra thụt vào"): thẻ không margin, khoảng cách do gap của khung; w1 = độ rộng cột đầu để 2 bảng cạnh nhau thẳng cột.
   const the=(tieu,dem,dau,hang,chu,w1)=>`<div class="tbl-card" style="margin:0"><div class="tbl-head"><div class="tbl-title">${tieu}</div>${dem?'<div class="tbl-count">'+dem+'</div>':''}${chu?'<span class="badge" style="margin-left:8px;background:var(--bg2);color:var(--text2)">'+chu+'</span>':''}</div>
     <div class="tbl-scroll"><table>${w1?'<colgroup><col style="width:'+w1+'"></colgroup>':''}<thead><tr>${dau.map((h,i)=>'<th'+(i?' class="num"':'')+'>'+h+'</th>').join('')}</tr></thead><tbody>${hang.join('')}</tbody></table></div></div>`;
@@ -4548,11 +4510,10 @@ function rptOnlHtml(){
   // 1) DOANH THU THEO BRAND (PAGE NGUỒN) vs chi tiêu brand vs cách cũ chi nhánh
   const cnBrand={};dsTat.forEach(x=>x.cn.forEach(y=>{cnBrand[y.b]=(cnBrand[y.b]||0)+y.tien;}));
   const hangBr=RPT_ONL_BRAND.filter(b=>!bLoc||b[0]===bLoc).map(([k,ten,mau])=>{const a=phan(ds,k),dt=sum(a,x=>x.tien),chi=chiBrand[k]||0;
-    const aH=huy.filter(x=>x.b===k),aT=tra.filter(x=>x.b===k);
-    if(!a.length&&!chi&&!aH.length&&!aT.length)return '';
+    if(!a.length&&!chi)return '';
     return '<tr '+dang('onlBr'+k,'Khách Online · page '+ten,a)+'><td class="name"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+mau+';margin-right:7px"></span>'+e(ten)+'</td>'
-      +o(num(a.length))+o(vnd(dt),1)+o(tl(dt,T))+oHt('onlHuy'+k,'Đơn huỷ · page '+ten,aH)+oHt('onlTra'+k,'Đơn hoàn · page '+ten,aT)+o(chi?vnd(chi):'—')+o(adsDs(chi,dt))+o(messBrand[k]?num(messBrand[k]):'—')+o(cnBrand[k]?vnd(cnBrand[k]):'—')+'</tr>';});
-  const bBrand=the('Doanh thu Online theo page nguồn',vnd(T),['Brand (page)','Khách','Doanh thu','% DT','Đơn huỷ','Đơn hoàn','Chi phí ads','ADS / DS','Mess','Cách cũ: chi nhánh Kiot'],hangBr,'brand theo page');
+      +o(num(a.length))+o(vnd(dt),1)+o(tl(dt,T))+o(chi?vnd(chi):'—')+o(adsDs(chi,dt))+o(messBrand[k]?num(messBrand[k]):'—')+o(cnBrand[k]?vnd(cnBrand[k]):'—')+'</tr>';});
+  const bBrand=the('Doanh thu Online theo page nguồn',vnd(T),['Brand (page)','Khách','Doanh thu','% DT','Chi phí ads','ADS / DS','Mess','Cách cũ: chi nhánh Kiot'],hangBr,'brand theo page');
   // 2) THEO KÊNH / PAGE cụ thể
   const kenh={};ds.forEach(x=>{(kenh[x.pg.kenh]=kenh[x.pg.kenh]||[]).push(x);});
   const bKenh=the('Theo kênh / page',num(Object.keys(kenh).length),['Kênh / page','Khách','Lẻ','Sỉ','Doanh thu','% DT'],
@@ -4602,25 +4563,17 @@ function rptOnlHtml(){
       tuoi.map(t=>{const sp=c(t,'','spend'),ms=c(t,'','messages');return '<tr><td class="name">'+e(t)+'</td>'+o(vnd(sp),1)+o(tl(sp,tc))+o(num(c(t,'female','messages')))+o(num(c(t,'male','messages')))+o(num(c(t,'unknown','messages')))+o(ms?vnd(sp/ms):'—')+'</tr>';}),'Meta');}
   const thieuPage=ds.filter(x=>x.pg.b==='?'||x.pg.theoCH);
   // BỐ CỤC (anh Hải 03/12/2026: "sắp xếp lại cho dễ nhìn", "lộn xộn thò ra thụt vào"): 1 cột dọc cách đều 16px —
-  // dòng Cập nhật · hàng thẻ TIỀN · hàng thẻ SỐ LƯỢNG · bảng brand · bảng miền / tỉnh · bảng kênh / page (rộng hết) · các bảng nhóm 2 cột cố định,
+  // dòng Cập nhật · hàng thẻ · bảng brand · bảng miền / tỉnh · bảng kênh / page (rộng hết) · các bảng nhóm 2 cột cố định,
   // 2 thẻ cùng hàng cao bằng nhau (trước auto-fit 3 cột lệch chiều cao, bảng kênh + nền tảng chồng nhau một bên).
-  const tH=sum(huy,x=>x.tien),tT=sum(tra,x=>x.tien),coHt=!!htRows;
   const bam=(attr,html)=>'<div '+attr.replace('style="','style="display:grid;')+'>'+html+'</div>';
   const nhoms=[bGioi,bTuoi,bNen,bMoi,bMuc,bMeta].filter(Boolean);
   return `<div style="display:flex;flex-direction:column;gap:16px">
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px"><span style="font-weight:800;color:var(--text2)">Dữ liệu cập nhật</span>
       <span id="onlCapNhat" style="display:flex;flex-wrap:wrap;gap:8px">${rptOnlCapNhatHtml()}</span></div>
     <div class="onl-3c">
-      ${mkKpi(ic('cash'),'Doanh thu khách Online',vnd(T),nKh?'TB '+vnd(T/nKh)+' / khách':'','g-green')}
+      ${mkKpi(ic('cash'),'Doanh thu khách Online',vnd(T),num(nKh)+' khách · Lẻ '+num(nLe.length)+' · Sỉ '+num(nSi.length),'g-green')}
       ${mkKpi(ic('chart'),'Chi phí ads (Meta)',vnd(chiTong),'ADS / DS '+adsDs(chiTong,T),'g-orange')}
       ${bam(dang('onlThieu','Khách Online không rõ page -> tính theo cửa hàng của nhân sự bán',thieuPage),mkKpi(ic('store'),'Không rõ page · theo cửa hàng',vnd(sum(thieuPage,x=>x.tien)),num(thieuPage.length)+' khách · '+tl(sum(thieuPage,x=>x.tien),T)+' doanh thu','g-purple'))}
-    </div>
-    <div class="onl-3c">
-      ${bam(dang('onlTatCa','Khách Online',ds),mkKpi(ic('users'),'Khách Online',num(nKh),'Lẻ '+num(nLe.length)+' · Sỉ '+num(nSi.length),'g-blue'))}
-      ${coHt?bam(dangHt('onlHuyTat','Đơn huỷ của khách Online',huy),mkKpi(ic('xcircle'),'Đơn huỷ',num(huy.length),vnd(tH)+' · bằng '+tl(tH,T)+' doanh thu','g-red'))
-        :mkKpi(ic('xcircle'),'Đơn huỷ','—','chưa tải được dữ liệu Kế toán','g-red')}
-      ${coHt?bam(dangHt('onlTraTat','Đơn hoàn (trả hàng) của khách Online',tra),mkKpi(ic('box'),'Đơn hoàn',num(tra.length),vnd(tT)+' · bằng '+tl(tT,T)+' doanh thu','g-yellow'))
-        :mkKpi(ic('box'),'Đơn hoàn','—','chưa tải được dữ liệu Kế toán','g-yellow')}
     </div>
     ${bBrand}
     ${bTinh}
@@ -4655,7 +4608,7 @@ async function renderReportTongHop(){
   try{
     await Promise.all([dhLoadOrders(),kiotLoadInvoices(),dhLoadManual(),rptSlLoadManual(),siCrmLoad(),
       saleNhanSuLoad().catch(()=>null),rptThTab()==='so-sanh'||rptThTab()==='khach-onl'?mktLoadSpend():Promise.resolve(),
-      rptThTab()==='khach-onl'?mktLoadVung():Promise.resolve(),rptThTab()==='khach-onl'?mktLoadHuyTra():Promise.resolve(),
+      rptThTab()==='khach-onl'?mktLoadVung():Promise.resolve(),
       rptThTab()==='khach-onl'&&!window._dataMoi?dataMoiTai():Promise.resolve()]);
     await rptSlLockChot();
   }catch(e){el.innerHTML=rptTaiLoi('Báo cáo tổng hợp',e,'renderReportTongHop');return;}
@@ -8399,10 +8352,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='03/12 15:03';
+const APP_VERSION='03/12 15:23';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=628;
+const APP_BAN=629;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
