@@ -38,8 +38,10 @@ const tien = n => Math.round(n).toLocaleString('vi-VN');
     const acc = await tatCa(`https://graph.facebook.com/${V}/${a.id}/insights?level=account&fields=spend&time_range=${tr}`);
     const chiTk = acc.reduce((s, r) => s + Number(r.spend || 0), 0);
     const cd = await tatCa(`https://graph.facebook.com/${V}/${a.id}/insights?level=campaign&fields=campaign_name,spend&time_range=${tr}&limit=500`);
-    const theoTh = {};
-    cd.forEach(r => { const th = laTuyenDung(r.campaign_name) ? 'Tuyển dụng' : detectBrand(r.campaign_name); theoTh[th] = (theoTh[th] || 0) + Number(r.spend || 0); });
+    const theoTh = {}, tenTd = [];   // tenTd: chiến dịch tuyển dụng (Kế toán đưa vào chi phí tuyển dụng, cần biết cho cơ sở nào -> ghi tên vào ghi_chu)
+    cd.forEach(r => { const td = laTuyenDung(r.campaign_name), th = td ? 'Tuyển dụng' : detectBrand(r.campaign_name);
+      if (td && Number(r.spend) > 0) tenTd.push(`${r.campaign_name} ${tien(Number(r.spend))}`);
+      theoTh[th] = (theoTh[th] || 0) + Number(r.spend || 0); });
     const congCd = Object.values(theoTh).reduce((s, x) => s + x, 0);
     if (Math.abs(congCd - chiTk) > 1) throw new Error(`${a.id}: tổng chiến dịch ${congCd} ≠ tổng tài khoản ${chiTk}`);
     if (!chiTk) continue;
@@ -51,6 +53,7 @@ const tien = n => Math.round(n).toLocaleString('vi-VN');
         vat, tong: vat == null ? null : Math.round(chi) + vat, trang_thai: vat == null ? 'cho_vat' : 'du',
         ghi_chu: vat == null ? 'Chưa có biên lai VAT của Meta — chưa ghi VAT (không tự ước)'
           : `VAT theo biên lai Meta cả tháng của tài khoản (${tien(vatTk)}), chia theo tỉ lệ chi tiêu thương hiệu` });
+      if (th === 'Tuyển dụng' && tenTd.length) dong[dong.length - 1].ghi_chu += ' · Chiến dịch: ' + tenTd.join('; ');
     });
   }
   // bù lệch làm tròn VAT để tổng VAT từng tài khoản đúng bằng biên lai
@@ -59,7 +62,7 @@ const tien = n => Math.round(n).toLocaleString('vi-VN');
     const lech = v - ds.reduce((s, d) => s + d.vat, 0); if (lech) { const lon = ds.sort((a, b) => b.chi_truoc_vat - a.chi_truoc_vat)[0]; lon.vat += lech; lon.tong += lech; }
   }
   console.log(`Tháng ${THANG} (${TU} → ${DEN}) · ${dong.length} dòng · tổng trước VAT ${tien(tongTatCa)}`);
-  dong.forEach(d => console.log(`  ${d.ten_tai_khoan.padEnd(24)} ${d.thuong_hieu.padEnd(11)} ${tien(d.chi_truoc_vat).padStart(14)}  VAT ${d.vat == null ? 'chờ' : tien(d.vat)}`));
+  dong.forEach(d => console.log(`  ${d.ten_tai_khoan.padEnd(24)} ${d.thuong_hieu.padEnd(11)} ${tien(d.chi_truoc_vat).padStart(14)}  VAT ${d.vat == null ? 'chờ' : tien(d.vat)}${d.thuong_hieu === 'Tuyển dụng' ? '  | ' + d.ghi_chu : ''}`));
   if (KHO) { console.log('KHO=1: không ghi.'); return; }
 
   const cu = await (await sb(`mkt_ads_chot_thang?thang=eq.${THANG}&select=thang&limit=1`, { headers: { Prefer: '' } })).json();
