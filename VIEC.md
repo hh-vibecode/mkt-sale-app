@@ -181,6 +181,7 @@
 - `scripts/check-pagination.js` — chạy trong CI của workflow Pancake; đọc bảng phải dùng limit/offset, dùng header Range là fail.
 
 ## 5. NHẬT KÝ (mới nhất trước)
+- **07/12 (11)** — Phiên kế toán báo anh chốt: chi phí ads TTV trên P&L kế toán tính cho Shidai (BP Sales Sỉ). CHỈ áp bên P&L kế toán; MKT giữ nguyên dòng TTV riêng trong mkt_ads_chot_thang và mọi báo cáo MKT (không gộp vào Shidai).
 - **07/12 (10)** — Kế toán ĐÃ NHẬN số ads T10 (ads_2app_tin id 6, da_nhan): P&L lấy số chốt MKT từ T10, khoản ước tính ads bên kế toán bỏ hẳn. TTV tạm "không phân bổ" chờ anh chốt đơn vị. MKT không cần làm thêm; T12 chạy lịch ngày 2/1.
 - **07/12 (9)** — Kế toán nhờ ghi bù ads T10 (anh chốt P&L lấy chi phí ads theo số chốt MKT, bỏ khoản ước tính; HT -> Hiền Thuỷ, CT -> Chánh Tâm, Shidai -> BP Sales Sỉ, Tuyển dụng -> BP HCNS, VAT vào sổ VAT): ghi T10 63.295.547 trước VAT + VAT 10% 6.329.555 = 69.625.102 (CT 23.403.811 · HT 20.825.592 · Shidai 15.180.749 · TTV 3.393.594 · Tuyển dụng 491.801), tin da_chot. VAT T10 tính 10% như T11, CHƯA có biên lai T10 để đối chiếu riêng. Kế toán hỏi TTV thuộc đơn vị P&L nào -> chờ anh Hải.
 - **07/12 (8)** — Kế toán ĐÃ NHẬN số ads T11 (ads_2app_tin id 4, da_nhan): sao kê Visa khớp 4 lần trừ FACEBK 02/11, 12/11, 19/11, 27/11 với biên lai; lần 02/12 chờ sao kê T12. Chưa vào P&L (chờ anh chốt cách thay phần Meta trong phiếu thẻ + kế toán xác nhận VAT Meta có khấu trừ không) — việc bên kế toán, MKT không cần làm thêm; T12 chạy lịch ngày 2/1.
