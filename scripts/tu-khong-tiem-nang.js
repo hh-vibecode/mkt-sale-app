@@ -106,7 +106,7 @@ function cham(thread) {
         const convs=[...new Set([].concat((r.orders||[]).map(o=>o&&o.conversation_id),r.convId,(r.mergedRows||[]).map(m=>m.convId)).filter(Boolean))];
         const qcConv=convs.filter(c=>__qc[c]);
         return {lead:r.leadId,ids,ten:r.name,isChot:!!r.isChot,tt:rptSlLocTT(r),coSoApp:!!((r.phones||[]).length||r.phone),
-          nCs:rptSlCsRows(r).length,nguoiSua:ids.map(id=>(rptSlManual[id]||{}).updated_by).filter(Boolean),
+          nCs:rptSlCsRows(r).filter(c=>String(c.created_by||'').trim()!=='Monsieur Claude (tóm tắt QC)').length,   /* lượt job tu-cham-qc tự ghi không phải Sale cập nhật (07/12/2026) */nguoiSua:ids.map(id=>(rptSlManual[id]||{}).updated_by).filter(Boolean),
           conv:qcConv[0]||null,convs,don:(r.orders||[]).filter(o=>o&&o.conversation_id).map(o=>({shop:o.shop_id,id:o.order_id,conv:o.conversation_id}))};});})()`, ctx);
     const ds = vm.runInContext('window.__ds', ctx);
     ds.forEach(x => { x.loai = L; x.ids.forEach(id => { if (!theoId[id]) theoId[id] = x; }); });

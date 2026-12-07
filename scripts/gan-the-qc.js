@@ -239,7 +239,8 @@ async function dongBoSale(view) {
     const cs = new Set(), nguoi = new Set();
     for (let i = 0; i < tat.length; i += 80) {
       const ph = tat.slice(i, i + 80).map(encodeURIComponent).join(',');
-      (await sbAll(SB, KHOA, 'salesi_crm', 'select=lead_id&lead_id=in.(' + ph + ')&order=lead_id')).forEach(x => cs.add(x.lead_id));
+      // bỏ lượt chăm job tu-cham-qc.js tự ghi từ tóm tắt QC (07/12/2026) -- không phải Sale cập nhật
+      (await sbAll(SB, KHOA, 'salesi_crm', 'select=lead_id,created_by&lead_id=in.(' + ph + ')&order=lead_id')).forEach(x => { if (String(x.created_by || '').trim() !== 'Monsieur Claude (tóm tắt QC)') cs.add(x.lead_id); });
       (await sbAll(SB, KHOA, 'activity_log', 'select=ref,who&ref=in.(' + ph + ')&order=ref')).forEach(x => { if (!/^(monsieur claude|auto-)/i.test(String(x.who || '').trim())) nguoi.add(x.ref); });
     }
     Object.entries(leadCua).forEach(([c, ids]) => {

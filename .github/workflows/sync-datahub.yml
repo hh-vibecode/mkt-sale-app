@@ -80,3 +80,11 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BACKFILL: ${{ (github.event.schedule == '5 0 * * *' || inputs.backfill) && '1' || '0' }}
         run: node scripts/sync-datahub-pancake.js
+      # LƯỢT CHĂM SÓC ĐẦU TIÊN = TÓM TẮT HỘI THOẠI QC (anh Hải 07/12/2026): khách lên app từ 1/11 có hội thoại QC đánh giá, Sale đã nhắn,
+      # chưa có lượt chăm nào -> ghi 1 lượt "Nhắn Pancake" nội dung = tóm tắt QC (tom_tat, chưa có thì ly_do). Chạy SAU sync để khách vừa lên app
+      # được xét ngay. Bước rẻ mỗi lượt; chỉ nạp app khi có hội thoại mới cần xét (tối đa 1 lần / 60 phút, 7h–22h VN). Lỗi không chặn gì.
+      - name: Lượt chăm đầu từ tóm tắt QC
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/tu-cham-qc.js

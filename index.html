@@ -4833,6 +4833,11 @@ async function bcnPcNgam(){
   for(let i=0;i<can.length;i+=40){const g=can.slice(i,i+40);
     try{const rows=await sbFetchAll('sale_response_review','select=id,conv_id,conv_date,verdict,customer_ask,sale_reply,issue,noi_bo&conv_id=in.('
         +g.map(c=>'"'+encodeURIComponent(c)+'"').join(',')+')&conv_date=gte.2026-11-01&order=id.desc');
+      // TÓM TẮT QC của từng hội thoại (07/12/2026): lần đánh giá mới nhất, tom_tat > ly_do -- ô hiện 1 dòng tóm tắt thay câu khách / câu Sale dài
+      const tt={},ids=(rows||[]).map(x=>Number(x.id)).filter(Boolean);
+      for(let j=0;j<ids.length;j+=150){try{(await sbFetchAll('qc_khach_tiem_nang','select=*&review_id=in.('+ids.slice(j,j+150).join(',')+')&order=danh_gia_luc.desc'))
+        .forEach(t=>{const c=(rows.find(x=>Number(x.id)===Number(t.review_id))||{}).conv_id,v=String(t.tom_tat||t.ly_do||'').trim();if(c&&v&&!(c in tt))tt[c]=v;});}catch(e){console.warn('bcnPcNgam tom tat',e);}}
+      window._bcnPcTt=Object.assign(window._bcnPcTt||{},tt);
       g.forEach(c=>{window._bcnPc[c]=[];});(rows||[]).forEach(x=>{(window._bcnPc[x.conv_id]=window._bcnPc[x.conv_id]||[]).push(x);});xong+=g.length;}
     catch(e){console.warn('bcnPcNgam',e);}   // lỗi: không đánh dấu -> lần vẽ sau thử lại
     finally{g.forEach(c=>delete window._bcnPcDang[c]);}}
@@ -4841,11 +4846,12 @@ async function bcnPcNgam(){
 function bcnPcHtml(p){if(!p)return '';const q=String.fromCharCode(39),cat=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
   const nut=p.conv?' <a href="javascript:void 0" onclick="event.stopPropagation();rptPcMo('+q+cvE(p.conv).replace(/'/g,'')+q+','+q+p.key+q+',this)" style="color:var(--accent);font-weight:700;text-decoration:none">Xem hội thoại</a>':'';
   const ngay=p.sau||p.truoc?' '+dmy(p.sau||p.truoc).slice(0,5):'';
-  if(p.ok)return '<div class="cv-cs"><div><b>Nhắn Pancake'+ngay+'</b>'+(p.ask?' — Khách: '+cvE(cat(p.ask,140)):'')+'</div>'
-    +(p.rep?'<div class="cv-phu">Sale: '+cvE(cat(p.rep,180))+'</div>':'')+'<div class="cv-phu">'+nut.trim()+'</div></div>';
-  return '<div class="cv-cs"><div><span class="bcn-cam">'+(p.l==='thieu'?'Nhắn chưa hết':'Nhắn sót'+(p.v==='chi_bot'?' (chỉ bot trả lời)':''))+ngay+'</span>'
-    +(p.ask?' — Khách: '+cvE(cat(p.ask,140)):'')+'</div>'
-    +(p.l==='thieu'&&p.issue?'<div class="cv-phu">'+cvE(cat(p.issue,200))+'</div>':'')+'<div class="cv-phu">'+nut.trim()+'</div></div>';}
+  // GỌN (anh Hải 07/12/2026: "thay vì để tin nhắn dài dòng như này"): 1 dòng TÓM TẮT QC (tom_tat > ly_do), không chép câu khách + câu Sale;
+  // QC chưa tóm tắt thì chỉ 1 dòng ngắn câu khách hỏi. Job tu-cham-qc.js ghi chính tóm tắt này thành lượt chăm đầu -> có lượt chăm thì ô hiện lượt chăm.
+  const tt=String((window._bcnPcTt||{})[p.conv]||'').trim(),ask=p.ask?' — Khách hỏi: '+cvE(cat(p.ask.replace(/\s*·\s*/g,'; '),90)):'';
+  if(p.ok)return '<div class="cv-cs"><div><b>Nhắn Pancake'+ngay+'</b>'+(tt?' — '+cvE(tt):ask)+'</div><div class="cv-phu">'+nut.trim()+'</div></div>';
+  return '<div class="cv-cs"><div><span class="bcn-cam">'+(p.l==='thieu'?'Nhắn chưa hết':'Nhắn sót'+(p.v==='chi_bot'?' (chỉ bot trả lời)':''))+ngay+'</span>'+ask+'</div>'
+    +(p.l==='thieu'&&p.issue?'<div class="cv-phu">'+cvE(cat(p.issue,140))+'</div>':'')+'<div class="cv-phu">'+nut.trim()+'</div></div>';}
 // Việc làm NGOÀI kế hoạch: lượt chăm sóc người đó ghi cho ngày d mà khách không nằm trong kế hoạch.
 function cvNgoai(ten,d,muc){
   const K=cvKhach(),coX=new Set(),coId=new Set(muc.map(m=>m.lead_id)),nhom=new Map();
@@ -5111,8 +5117,9 @@ function cvKqHtml(kq){
   // của chính ngày đó, không chép lại (anh: "bảo ghi chăm sóc ngày bao nhiêu là được rồi, còn viết lại chi tiết chăm sóc làm gì").
   (kq.don||[]).forEach(o=>out.push(o.sau?'<div><b class="cv-hen">Đã chốt đơn '+dmy(o.sau).slice(0,5)+'</b></div>'
     :'<div class="cv-don'+(o.tam?' tam':'')+'">Đơn '+cvE(o.ma)+' · '+vnd(o.tien)+(o.tam?' · chưa tính (chưa có tiền)':'')+'</div>'));
+  // lượt "Nhắn Pancake" (job tóm tắt QC ghi, 07/12/2026) -> "<b>Nhắn Pancake</b> — tóm tắt", không kèm trạng thái
   (kq.cs||[]).forEach(c=>out.push(c.sau?'<div><b class="cv-hen">Đã chăm '+dmy(c.sau).slice(0,5)+'</b></div>':'<div class="cv-cs">'
-    +'<div>'+(c.tt?'<b>'+cvE(c.tt)+'</b>':'')+(c.ht?' · '+cvE(c.ht):'')+(c.nd?(c.tt||c.ht?' — ':'')+cvE(c.nd):'')+'</div>'
+    +'<div>'+(c.ht==='Nhắn Pancake'?'<b>Nhắn Pancake</b>':(c.tt?'<b>'+cvE(c.tt)+'</b>':'')+(c.ht?' · '+cvE(c.ht):''))+(c.nd?(c.tt||c.ht?' — ':'')+cvE(c.nd):'')+'</div>'
     +(c.sp?'<div class="cv-phu">SP quan tâm: '+cvE(c.sp)+'</div>':'')
     +(c.ph?'<div class="cv-phu">Khách phản hồi: '+cvE(c.ph)+'</div>':'')
     +(c.tiep||c.hen?'<div class="cv-phu">Tiếp theo: '+cvE(c.tiep)+(c.hen?' <b class="cv-hen">hẹn '+dmy(c.hen)+'</b>':'')+'</div>':'')+'</div>'));
@@ -5878,7 +5885,7 @@ function cvCuoiNgaySoLieu(sale,acc,d,loaiChi){
   const accs=[].concat(acc||[]).map(s=>String(s).trim()).filter(Boolean);
   const cuaSale=c=>rptSlSaleName(c.sales||'')===sale||accs.includes(String(c.created_by||'').trim());
   siCrmRows.forEach(c=>{
-    if(String(c.ngay_cham||'').slice(0,10)!==d||rptSlLaGiaoViec(c)||/^(Monsieur Claude|Hệ thống)$/.test(String(c.created_by||'').trim())||!cuaSale(c))return;   // bỏ dòng job tự tạo (Chốt đơn từ Kiot)
+    if(String(c.ngay_cham||'').slice(0,10)!==d||rptSlLaGiaoViec(c)||/^(Monsieur Claude|Monsieur Claude \(tóm tắt QC\)|Hệ thống)$/.test(String(c.created_by||'').trim())||!cuaSale(c))return;   // bỏ dòng job tự tạo (Chốt đơn từ Kiot; lượt đầu từ tóm tắt QC 07/12/2026)
     const x=c.lead_id?K.theoId[c.lead_id]:null;
     if(x){if(loais.includes(x.loai))coLog.add(x);return;}
     if(!loais.includes(c.loai||'Sỉ'))return;
@@ -8379,10 +8386,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='07/12 08:40';
+const APP_VERSION='07/12 11:45';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=633;
+const APP_BAN=634;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -10901,9 +10908,11 @@ async function rptPcThNap(ds){
         // TÓM TẮT QC (anh Hải 23/11/2026: "QC nó tóm tắt sẵn rồi, dùng luôn của nó", "ngay bên dưới chữ hội thoại pancake là tóm tắt luôn"):
         // câu ly_do QC viết mỗi lần chấm (qc_khach_tiem_nang, review_id = id dòng sale_response_review) -- lấy lần chấm mới nhất.
         const ids=g.map(c=>window._pcTh[c]&&window._pcTh[c].id).filter(Boolean);
-        if(ids.length){try{const tt=await sbFetchAll('qc_khach_tiem_nang','select=review_id,ly_do,danh_gia_luc&review_id=in.('+ids.join(',')+')&order=danh_gia_luc.desc');
+        // + 07/12/2026: QC thêm cột tom_tat (tóm tắt nội dung trao đổi, viết như ghi chú chăm sóc) -> ưu tiên tom_tat, chưa có thì ly_do.
+        //   select=* để tự nhận cột khi QC thêm (chọn tên cột chưa có là lỗi 400).
+        if(ids.length){try{const tt=await sbFetchAll('qc_khach_tiem_nang','select=*&review_id=in.('+ids.join(',')+')&order=danh_gia_luc.desc');
           const theoId={};g.forEach(c=>{const x=window._pcTh[c];if(x)theoId[x.id]=x;});
-          tt.forEach(t=>{const x=theoId[t.review_id];if(x&&x.tom_tat==null&&String(t.ly_do||'').trim())x.tom_tat=String(t.ly_do).trim();});}catch(e){console.warn('tom tat QC',e);}}}
+          tt.forEach(t=>{const x=theoId[t.review_id],v=String(t.tom_tat||t.ly_do||'').trim();if(x&&x.tom_tat==null&&v)x.tom_tat=v;});}catch(e){console.warn('tom tat QC',e);}}}
       catch(e){console.warn('rptPcThTai',e);}   // lỗi: không đánh dấu -> lần vẽ sau thử lại
       finally{g.forEach(c=>delete window._pcThDang[c]);}}
     return moi;
