@@ -56,6 +56,7 @@ const tien = n => Math.round(n).toLocaleString('vi-VN');
         vat, tong: vat == null ? null : Math.round(chi) + vat, trang_thai: vat == null ? 'cho_vat' : 'du',
         ghi_chu: vatTk == null ? `VAT ${THUE_SUAT * 100}% = thuế suất in trên biên lai Meta (đã đối chiếu biên lai T11: tổng phí khớp Ads Manager, lệch 0,01%)`
           : `VAT theo biên lai Meta cả tháng của tài khoản (${tien(vatTk)}), chia theo tỉ lệ chi tiêu thương hiệu` });
+      if (th === 'TTV') dong[dong.length - 1].ghi_chu += ' · TTV = Tự Tại Viên (gồm page Nến Bơ, Shopee Tự Tại Viên): thương hiệu riêng, không có chi nhánh Kiot';
       if (th === 'Tuyển dụng' && tenTd.length) dong[dong.length - 1].ghi_chu += ' · Chiến dịch: ' + tenTd.join('; ');
     });
   }
