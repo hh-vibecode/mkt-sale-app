@@ -2,6 +2,7 @@
 // để 2 bảng chia brand giống hệt nhau. App (index.html) có hàm detectBrand cùng luật.
 function detectBrand(name) {
   const n = (name || '').trim();
+  if (/mingying|mingyong/i.test(n)) return 'CT';   // anh chốt 07/12/2026: Mingying tính vào Chánh Tâm
   if (/tự tại viên|tu tai vien|nến bơ|nen bo/i.test(n)) return 'TTV';
   if (/^HT[\s\-–]|^HT$|hiền thu[ỷy]|hiến thu[ỷy]|hien thuy/i.test(n)) return 'HT';
   if (/shidai/i.test(n)) return 'Shidai';

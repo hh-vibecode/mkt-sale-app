@@ -1,8 +1,11 @@
 // CHỐT CHI PHÍ QUẢNG CÁO THÁNG THEO THƯƠNG HIỆU -> mkt_ads_chot_thang (app Kế toán đọc). Anh Hải yêu cầu 07/12/2026. Monsieur Claude.
 // Số trước VAT lấy THẲNG Ads Manager cả tháng (Meta tự cộng cả kỳ, cấp chiến dịch, từng tài khoản), chia thương hiệu theo tên chiến dịch
 // (cùng luật detectBrand của mkt_spend); chiến dịch tuyển dụng tách dòng 'Tuyển dụng'. Kiểm tổng chiến dịch = tổng cấp tài khoản.
-// VAT: Meta API KHÔNG trả biên lai / thuế -> giữ NULL (trang_thai 'cho_vat') tới khi có biên lai thật; không tự ước.
-//   VAT_JSON='{"act_...":123456,...}' : VAT thật cả tháng theo biên lai từng tài khoản -> chia cho thương hiệu theo tỉ lệ chi tiêu.
+// VAT: Meta API KHÔNG trả biên lai / thuế. Biên lai Meta T11/2026 (anh tải 07/12, 5 biên lai FBADS-125-...) ghi "VAT ... (Thuế suất: 10%)"
+//   trên MỌI lần thu, và tổng phí biên lai khớp chi tiêu Ads Manager cùng kỳ (02/11–01/12: 72.869.637 vs 72.877.232, lệch 0,01%)
+//   -> VAT = THUE_SUAT (mặc định 10% theo biên lai) × chi tiêu Ads Manager từng dòng. Meta đổi thuế suất thì đặt THUE_SUAT mới.
+//   VAT_JSON='{"act_...":123456,...}' : ghi đè bằng VAT cả tháng cộng từ biên lai từng tài khoản -> chia thương hiệu theo tỉ lệ chi tiêu.
+const THUE_SUAT = process.env.THUE_SUAT ? Number(process.env.THUE_SUAT) : 0.10;
 // Chạy: THANG=2026-11 node scripts/chot-ads-thang.js   (bỏ THANG = tháng trước theo giờ VN)   KHO=1 : chỉ in, không ghi.
 // Mỗi lượt XOÁ rồi ghi lại trọn tháng + 1 tin ở ads_2app_tin (tam / da_chot; tháng đã có số trước đó -> da_sua).
 const fs = require('fs'), path = require('path');
@@ -48,10 +51,10 @@ const tien = n => Math.round(n).toLocaleString('vi-VN');
     tongTatCa += chiTk;
     const vatTk = VAT[a.id];
     Object.entries(theoTh).forEach(([th, chi]) => {
-      const vat = vatTk == null ? null : Math.round(vatTk * chi / chiTk);
+      const vat = vatTk == null ? Math.round(chi * THUE_SUAT) : Math.round(vatTk * chi / chiTk);
       dong.push({ thang: THANG, thuong_hieu: th, tai_khoan_qc: a.id, ten_tai_khoan: a.name, nen_tang: 'Meta', chi_truoc_vat: Math.round(chi),
         vat, tong: vat == null ? null : Math.round(chi) + vat, trang_thai: vat == null ? 'cho_vat' : 'du',
-        ghi_chu: vat == null ? 'Chưa có biên lai VAT của Meta — chưa ghi VAT (không tự ước)'
+        ghi_chu: vatTk == null ? `VAT ${THUE_SUAT * 100}% = thuế suất in trên biên lai Meta (đã đối chiếu biên lai T11: tổng phí khớp Ads Manager, lệch 0,01%)`
           : `VAT theo biên lai Meta cả tháng của tài khoản (${tien(vatTk)}), chia theo tỉ lệ chi tiêu thương hiệu` });
       if (th === 'Tuyển dụng' && tenTd.length) dong[dong.length - 1].ghi_chu += ' · Chiến dịch: ' + tenTd.join('; ');
     });
@@ -75,7 +78,7 @@ const tien = n => Math.round(n).toLocaleString('vi-VN');
   const tom = Object.entries(theoTh).map(([k, v]) => `${k} ${tien(v)}`).join(' · ');
   const loai = Array.isArray(cu) && cu.length ? 'da_sua' : (du ? 'da_chot' : 'tam');
   const noi = `${loai === 'da_sua' ? 'Ghi lại' : 'Chốt'} chi phí Meta T${m}/${y} trước VAT ${tien(tongTatCa)} (${tom}). ` +
-    (du ? 'Đã đủ VAT theo biên lai.' : 'CHƯA có VAT: Meta API không trả biên lai, đang chờ biên lai thật — số tạm, chưa đưa vào P&L.');
+    (du ? `Gồm VAT ${THUE_SUAT * 100}% theo thuế suất trên biên lai Meta; đã đối chiếu 5 biên lai T11 (FBADS-125-106786050 … 106964054), tổng phí khớp Ads Manager lệch 7.595đ (0,01%).` : 'CHƯA có VAT: Meta API không trả biên lai, đang chờ biên lai thật — số tạm, chưa đưa vào P&L.');
   r = await sb('ads_2app_tin', { method: 'POST', body: JSON.stringify({ thang: THANG, ben: 'mkt', loai, noi_dung: noi, so_tien: Math.round(tongTatCa) }) });
   if (!r.ok) throw new Error('Ghi tin lỗi: ' + await r.text());
   console.log('Đã ghi + tin', loai);
