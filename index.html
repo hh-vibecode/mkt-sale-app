@@ -8386,10 +8386,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='07/12 11:45';
+const APP_VERSION='07/12 11:51';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=634;
+const APP_BAN=635;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -11640,6 +11640,15 @@ function rptSlCsFormHtml(r){
       +'<button onclick="rptSlCsLuu()" class="refresh-btn" style="padding:7px 20px">Lưu lượt chăm sóc</button>'
     +'</div></div>';
 }
+// THẺ "AI" Ở LỊCH SỬ CHĂM SÓC (anh Hải 07/12/2026: "gắn thẻ AI trong lịch sử chăm sóc vs cái nào mình tự xử lý", "tab nhỏ xíu chỗ phần dưới tên"):
+// lượt MÁY TỰ LÀM RA -- (1) job tu-cham-qc.js ghi từ tóm tắt hội thoại QC; (2) job tu-tao-chot-don-si.js tạo dòng Chốt đơn từ đơn Kiot (người tạo
+// "Monsieur Claude", có mã đơn, không nội dung). KHÔNG gắn: lượt nạp từ sheet cũ / chuyển từ ô Nội dung trao đổi cũ (chữ do Sale viết).
+function rptSlCsAiLy(x){const ai=String(x&&x.created_by||'').trim();
+  if(ai==='Monsieur Claude (tóm tắt QC)')return 'AI tự ghi: tóm tắt hội thoại Pancake do QC tổng hợp';
+  if(ai==='Monsieur Claude'&&x.ma_don&&!String(x.noi_dung||'').trim())return 'Tự tạo từ đơn Kiot '+x.ma_don;
+  return '';}
+function rptSlCsAiNhan(x){const ly=rptSlCsAiLy(x);if(!ly)return '';
+  return '<div style="margin-top:3px"><span title="'+ly.replace(/"/g,'&quot;')+'" style="display:inline-block;padding:0 5px;border:1px solid var(--accent);border-radius:5px;color:var(--accent);font-size:9.5px;font-weight:800;line-height:15px;cursor:help">AI</span></div>';}
 function rptSlCsTabHtml(r){
   const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const ds=rptSlCsRows(r);
@@ -11652,7 +11661,7 @@ function rptSlCsTabHtml(r){
       +(chot?'var(--green)':rptSlCsMauTT(rptSlCsTTCua(x)))+'">'+e(x.trang_thai||(chot?'Chốt đơn':'Chăm sóc định kỳ'))+'</span>';
     return '<tr style="border-bottom:1px solid var(--border)">'
       +'<td style="padding:9px 12px;font-size:12px;white-space:nowrap;vertical-align:top">'+(dmy(x.ngay_cham)||'—')
-        +(x.sales?'<div style="font-size:10.5px;color:var(--muted);font-weight:600;margin-top:2px">'+e(x.sales)+'</div>':'')+'</td>'
+        +(x.sales?'<div style="font-size:10.5px;color:var(--muted);font-weight:600;margin-top:2px">'+e(x.sales)+'</div>':'')+rptSlCsAiNhan(x)+'</td>'
       +'<td style="padding:9px 12px;font-size:12px;vertical-align:top;white-space:pre-wrap;line-height:1.5">'+(x.sp_quan_tam?'<div style="margin-bottom:5px;font-size:11px;font-weight:700;color:var(--accent);white-space:normal">SP quan tâm: '+e(x.sp_quan_tam)+'</div>':'')+(x.noi_dung?e(x.noi_dung):'<span style="color:var(--muted)">—</span>')+(x.ngay_hen||x.viec_tiep?'<div style="margin-top:5px;font-size:11px;font-weight:700;color:#d97706;white-space:pre-wrap">Phương án'+(x.ngay_hen?' ('+dmy(String(x.ngay_hen).slice(0,10))+')':'')+(x.viec_tiep?': '+e(x.viec_tiep):'')+'</div>':'')+'<div class="csAnhO" data-cs="'+Number(x.id)+'" style="white-space:normal"></div></td>'
       +'<td style="padding:9px 12px;font-size:12px;vertical-align:top;white-space:pre-wrap;line-height:1.5;color:var(--text2)">'+(x.phan_hoi?e(x.phan_hoi):'<span style="color:var(--muted)">—</span>')+'</td>'
       +'<td style="padding:9px 12px;vertical-align:top;white-space:nowrap">'+pill
