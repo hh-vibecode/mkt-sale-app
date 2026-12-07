@@ -1,0 +1,38 @@
+name: Chốt chi phí quảng cáo tháng (gửi Kế toán)
+
+# Ghi chi phí Meta tháng trước theo thương hiệu vào mkt_ads_chot_thang cho app Kế toán đọc (anh Hải 07/12/2026).
+# Lịch: 01:00 UTC ngày 2 hằng tháng = 08:00 giờ VN ngày 2 (trước hạn ngày 3 kế toán đọc). Monsieur Claude.
+on:
+  schedule:
+    - cron: '0 1 2 * *'
+  workflow_dispatch:
+    inputs:
+      thang:
+        description: 'Tháng YYYY-MM (bỏ trống = tháng trước theo giờ VN)'
+        required: false
+        default: ''
+      vat_json:
+        description: 'VAT theo biên lai từng tài khoản, vd {"act_1165848552382524":7173962} (bỏ trống = chờ biên lai)'
+        required: false
+        default: ''
+
+concurrency:
+  group: chot-ads-thang
+  cancel-in-progress: false
+
+jobs:
+  chot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Chốt tháng
+        env:
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          THANG: ${{ github.event.inputs.thang }}
+          VAT_JSON: ${{ github.event.inputs.vat_json }}
+        run: node scripts/chot-ads-thang.js

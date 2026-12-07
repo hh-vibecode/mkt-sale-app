@@ -27,6 +27,7 @@ Soạn 29/9/2026 bởi Monsieur Claude.
   thì sửa hàm này (supabase-schema-cv-phan-hoi.sql).
   **`so_dt_2app` + `so_dt_2app_tin` (17/11/2026) — bảng TRAO ĐỔI app MKT ↔ app Kế toán:** MKT giữ cấu trúc; mỗi app CHỈ ghi dòng `ben` của mình
   (`mkt` / `kt`): danh sách đơn tính doanh thu theo tháng + hộp thư. Chỉ service_role (RLS bật, không policy). Schema: `supabase-schema-so-doanh-thu-2app.sql`. **Cột `kiot_da_xoa` trên `kiot_orders` / `kiot_invoices` (10/11/2026): mã đã bị xoá trên Kiot -- dòng GIỮ LẠI, app nào đọc 2 bảng này nên lọc `kiot_da_xoa is null`.**
+  **`mkt_ads_chot_thang` + `ads_2app_tin` (07/12/2026) — chi phí quảng cáo CHỐT THÁNG MKT -> Kế toán:** MKT ghi số chốt (xoá + ghi trọn tháng, cột thang / thuong_hieu / tai_khoan_qc / ten_tai_khoan / nen_tang / chi_truoc_vat / vat / tong / trang_thai / ghi_chu / chot_luc); `ads_2app_tin` là hộp thư 2 bên, mỗi bên chỉ THÊM dòng `ben` của mình. Chỉ service_role / hàm security definer (RLS bật, không policy). Schema: `supabase-schema-ads-chot-thang.sql`.
   `cong_viec_ngay` / `cong_viec_muc` + hàm `cv_toi()` / `cv_xem_het()` (Báo cáo công việc, 04/11/2026 — RLS theo `app_user_id` trong thẻ phiên: mỗi người chỉ thấy của mình, admin / supreme / '*' xem hết).
   Trigger `chan_trung` (13/10/2026) trên `salesi_crm` + `datahub_manual`: INSERT dòng giống hệt 1 dòng vừa ghi trong 2 phút sẽ bị BỎ QUA (không lỗi) — app khác ghi vào 2 bảng này cần biết.
 - **Tài khoản & đăng nhập (dùng chung, MKT / Sale giữ):** `sales_users`, `sales_user_credentials`, Edge Function `dang-nhap`,
