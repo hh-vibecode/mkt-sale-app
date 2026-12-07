@@ -8386,10 +8386,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='07/12 11:51';
+const APP_VERSION='07/12 14:03';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=635;
+const APP_BAN=636;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -12338,7 +12338,15 @@ function rptSlTienKhop(r){
   if(!dk||!dt)return false;
   return Math.abs(dt-dk)<=Math.max(dk,dt)*0.3;
 }
+// Dòng M- do JOB TỰ TẠO TỪ ĐƠN KIOT (tu-tao-nhap-tay.js, ghi chú "Tự tạo từ đơn Kiot") chính là bản sao khách Kiot của mã đó,
+// không phải 1 khách khác. Sale dán mã đó vào dòng Pancake -> 2 dòng tự gộp theo Mã KH, mà trước đây app vẫn hỏi "cùng 1 người?"
+// (dòng Pancake không để lại SĐT) -> anh Hải 07/12/2026: "gộp rồi sao vẫn hiện", "nhiều khách gộp rồi vẫn bị hiện lắm"
+// (5/5 ca chung mã đều là dòng Pancake + dòng tự tạo Kiot; anh đã phải bấm xác nhận tay 3 ca). Bỏ dòng tự tạo khỏi phép soi.
+function rptSlTuKiotIds(){
+  return new Set((typeof dhManual!=='undefined'?dhManual:[]).filter(r=>/^Tự tạo từ đơn Kiot/i.test(r.note||'')).map(dhManualLeadId));
+}
 function rptSlMaNgo(all){
+  const tuKiot=rptSlTuKiotIds();
   return all.filter(r=>{
     if(!r.kh||!r.kiotCusts.length)return false;
     // Sale đã xác nhận đúng khách -> thôi báo. Ghi kèm CHÍNH MÃ đã xác nhận: sau này ai dán mã khác
@@ -12347,7 +12355,8 @@ function rptSlMaNgo(all){
     // đó được xác nhận; dòng còn lại (khác tên, không để lại số) quay về mục "Mã KH nghi gán nhầm khách".
     const daXN=id=>{const m=rptSlManual[id]||{};return !!m.ma_ok&&(!m.ma_ok_code||m.ma_ok_code===r.kh);};
     const cacDong=(r.nguonLienHe&&r.nguonLienHe.length?r.nguonLienHe:[{leadId:r.leadId,ten:r.name,sdt:(r.phones||[]).filter(p=>!p.tuKiot).map(p=>p.so)}])
-      .map(x=>({id:x.leadId,name:x.ten||'',ds:(x.sdt||[]).map(rptSlLast9).filter(Boolean)}));
+      .map(x=>({id:x.leadId,name:x.ten||'',ds:(x.sdt||[]).map(rptSlLast9).filter(Boolean)}))
+      .filter((d,i,a)=>!tuKiot.has(d.id)||a.every(y=>tuKiot.has(y.id)));   // bỏ dòng tự tạo từ Kiot (còn dòng khác)
     const daDong=cacDong.filter(d=>daXN(d.id));
     if(daDong.length===cacDong.length)return false;
     if(daDong.length){
@@ -12371,7 +12380,8 @@ function rptSlMaNgo(all){
     const lechTen=dhNameMismatch(r.name,kc.name||'');
     // chỉ lấy SỐ CỦA PANCAKE, tuyệt đối không lấy số mượn từ Kiot
     const soPC=x=>((x.phones||[]).filter(p=>!p.tuKiot).map(p=>rptSlLast9(p.so)).filter(Boolean));
-    const dongs=[{name:r.name,ds:sdtKH},...(r.mergedRows||[]).map(x=>({name:x.name,ds:soPC(x)}))];
+    const dongs=[{id:r.leadId,name:r.name,ds:sdtKH},...(r.mergedRows||[]).map(x=>({id:x.leadId,name:x.name,ds:soPC(x)}))]
+      .filter((d,i,a)=>!tuKiot.has(d.id)||a.every(y=>tuKiot.has(y.id)));
     const thieuSo=dongs.filter(d=>!d.ds.length);
     const cungSo=dongs.length>1&&!thieuSo.length
       &&dongs.slice(1).every(d=>d.ds.some(a=>dongs[0].ds.includes(a)));
@@ -12380,7 +12390,8 @@ function rptSlMaNgo(all){
       ?(thieuSo.length?'Mã dùng cho '+dongs.length+' khách, có khách không có SĐT để đối chiếu'
                       :'Mã này đang gán cho '+dongs.length+' khách khác số nhau')
       :(lechSdt&&lechTen?'Khách bên Kiot khác cả SĐT lẫn tên'
-      :(!sdtKH.length&&lechTen?'Khách không có SĐT trên Pancake, tên cũng khác hẳn bên Kiot':''));
+      // dòng Pancake không số đã gộp với dòng tự tạo từ đơn Kiot của chính mã đó = Sale dán mã vào khách đã có đơn -> coi như đã gộp, không hỏi lại (07/12/2026)
+      :(!sdtKH.length&&lechTen&&!rptSlIdsCua(r).some(id=>tuKiot.has(id))?'Khách không có SĐT trên Pancake, tên cũng khác hẳn bên Kiot':''));
     r.ngoLoai=(nhieuKhach&&thieuSo.length)?'trung':'';   // câu hỏi 'có phải 1 người' -> mục Nghi trùng
     return!!r.ngoVi;
   });
