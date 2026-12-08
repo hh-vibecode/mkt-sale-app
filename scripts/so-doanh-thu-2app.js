@@ -19,6 +19,7 @@ const TU_THANG = '2026-11';   // anh Hải 17/11/2026: "bắt đầu so từ th�
 // TÊN NHÂN SỰ THEO KẾ TOÁN (anh 17/11: "m follow theo tên của kế toán nhé") + người đã nghỉ anh xác nhận (không báo tên lạ)
 const TEN_THEO_KT = { 'Nguyễn Khánh Nguyên': 'Nguyễn Trung Khánh Nguyên', 'Đinh Ngọc Diệp': 'Đinh Thị Ngọc Diệp' };
 const DA_NGHI = { 'Nguyễn Hữu Toàn': 'Sale cũ', 'Nguyễn Thảo Ngọc': 'Sale cũ', 'Nguyễn Đức Anh Tuấn': 'Sale cũ', 'Hà Minh Ngọc': 'Sale cũ',
+  'Đặng Thị Minh Oanh': 'Sale cũ', 'Minh Oanh': 'Sale cũ',   // nghỉ, bàn giao Nguyên 12/11/2026 (KT ghi "Minh Oanh" trên HDD_TH002545)
   'Nguyễn Thị Huế': 'nhân viên cũ', 'Nguyễn Thị Chuyện': 'nhân viên cũ', 'Vũ Thanh Bình': 'kế toán cũ' };
 const TK_CHUNG = /^(sales admin|admin|sale chung|botsale)/i;   // tài khoản chung trên Kiot -- không phải 1 người
 
