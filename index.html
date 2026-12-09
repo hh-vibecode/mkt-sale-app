@@ -8390,10 +8390,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='09/12 09:17';
+const APP_VERSION='09/12 09:31';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=637;
+const APP_BAN=638;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -10483,6 +10483,7 @@ function rptSlBuildMasterRaw(){
       if(!r.siFanpage)r.siFanpage=sh.fanpage||'';
       ['siNguoiDaiDien','siDiaChi','siMoHinh','siDienTich','siTaiChinh','siNhomKH','siGiayPhep','siFanpage']
         .forEach(f=>{if(RPT_SI_GIU_CHO.test(String(r[f]||'').trim()))r[f]='';});
+      r.siNhomKHKiot='';if(!laLe&&!r.siNhomKH){const g=rptSiNhomTuKiot(r);if(g){r.siNhomKH=g;r.siNhomKHKiot=g;}}   // tự điền theo nhóm Kiot (09/12/2026)
       // DÙNG CHUNG 1 cách tìm với tab "Lịch sử chăm sóc" (Lead ID · Mã KH · tên) -- trước đây Master chỉ tìm
       // theo Lead ID + Mã KH nên ~100 khách mở hồ sơ thấy lịch sử mà cột "CS cuối" vẫn trống (25/9/2026).
       const dsCa=rptSlCsRows(r,true),ds=dsCa.filter(x=>!rptSlLaGiaoViec(x));   // dsCa = kèm dòng Giao việc riêng (07/10/2026)
@@ -10795,16 +10796,30 @@ async function rptSiSetPhanLoai(leadId,giaTri,el){
 // danh sách = bảng danh_muc loai si_nhom_kh (bút ✏ ở tiêu đề cột để thêm / đổi tên / đổi màu). Lưu saleretail_manual.si_nhom_kh,
 // cùng ô với hồ sơ khách. Chỉ để phân nhóm + lọc, KHÔNG đổi số liệu báo cáo.
 function rptSiNhomKH(r){return String(r.siNhomKH||'').trim();}
+// TỰ ĐIỀN THEO NHÓM KHÁCH KIOT (anh Hải 09/12/2026): khách Sỉ chưa có Nhóm KH (Sale chưa chọn, sheet cũ không ghi) -> lấy theo
+// nhóm của Mã KH bên Kiot. CHỈ HIỂN THỊ, không ghi CSDL: Sale chọn nhóm khác ở ô là lưu đè; Kiot đổi nhóm thì app tự theo.
+// Kiot (09/12/2026): Khách buôn 780 · Khách NPP Nến 30 · Khách Đại Lí Nến 9 · "Khách buôn|Khách NPP Nến" 2 (-> NPP, nhóm cụ thể hơn).
+// Tên đích phải trùng danh mục si_nhom_kh -- đổi tên trong danh mục thì sửa luôn ở đây.
+function rptSiNhomTuKiot(r){
+  const c=r.kh&&kiotCustByCode()[r.kh],g=String(c&&c.customer_group||'');
+  if(!g)return '';
+  if(/npp|phân phối|phan phoi/i.test(g))return 'NPP';
+  if(/đại l[ýí]|dai ly|dai li/i.test(g))return 'Đại Lí';
+  if(/ctv|cộng tác|cong tac/i.test(g))return 'CTV';
+  if(/buôn|buon/i.test(g))return 'Khách buôn';
+  return '';
+}
 function rptSiNhomKHSelect(r){
   const v=rptSiNhomKH(r),ds=RPT_SI_CHON.si_nhom_kh;
   const mau=(v&&dmMau('si_nhom_kh',v))||'var(--text2)';
   const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const q=String.fromCharCode(39);
-  return '<td onclick="rptSlStop(event)">'
+  const tip=r.siNhomKHKiot?'Tự điền theo nhóm khách Kiot ('+e(((kiotCustByCode()[r.kh]||{}).customer_group)||'')+') — chọn nhóm khác để sửa':'Nhóm khách hàng — chọn để sửa';
+  return '<td onclick="rptSlStop(event)" title="'+tip+'">'
     +'<select onchange="rptSiSetNhomKH('+q+e(r.leadId)+q+',this.value,this)"'
     +' style="max-width:140px;height:26px;padding:1px 6px;border:1.5px solid '+(v?'color-mix(in srgb,'+mau+' 45%,transparent)':'var(--border)')
     +';border-radius:20px;background:'+(v?'color-mix(in srgb,'+mau+' 12%,transparent)':'var(--surface)')
-    +';color:'+mau+';font-size:10.5px;font-weight:800;font-family:var(--font);cursor:pointer;outline:none">'
+    +';color:'+mau+';font-size:10.5px;font-weight:800;font-family:var(--font);cursor:pointer;outline:none'+(r.siNhomKHKiot?';border-style:dashed':'')+'">'
     +'<option value=""'+(v?'':' selected')+'>—</option>'
     +ds.concat(v&&!ds.includes(v)?[v]:[]).map(x=>'<option value="'+e(x)+'"'+(v===x?' selected':'')+'>'+e(x)+'</option>').join('')   // giữ giá trị cũ ngoài danh mục
     +'</select></td>';
@@ -10879,6 +10894,7 @@ function rptSlMasterRowSi(r){
     +rptSlSaleO(r)
     +'<td class="name">'+rptSlTenKhach(r)+rptSlMaDuoiTen(r)+rptSlSdtDuoiTen(r)+'</td>'   // SĐT gộp dưới mã (anh Hải 02/10/2026)
     +rptSiPhanLoaiSelect(r)
+    +(rptSlType()==='Sỉ'?rptSiNhomKHSelect(r):'')   // Nhóm KH sửa ngay trên Master Sỉ (anh Hải 09/12/2026)
     +'<td onclick="rptSlStop(event)" style="white-space:nowrap"><div style="display:flex;gap:6px;justify-content:center">'+rptSiTraoDoiO(r)+'</div></td>'
     // CS cuối = ngày + "x ngày" chưa liên hệ ở dòng dưới (gộp 2 cột, anh Hải 01/10/2026)
     +'<td style="white-space:nowrap">'+(csCuoi?dmy(csCuoi)+'<div style="font-size:10.5px;font-weight:700;color:'+mauNghi+'">'+num(nghi2)+' ngày</div>':'—')+'</td>'
@@ -11094,7 +11110,7 @@ const RPT_SL_MASTER_HEAD_SI='<th>Ngày tạo</th><th>Nguồn</th><th>Sales phụ
   +'<th>Tên cửa hàng</th><th>Phân loại KH</th>'
   +'<th>Hội thoại Pancake</th><th>CS cuối</th>'   // GỘP MASTER + CRM (anh Hải 07/10/2026): có lại bong bóng trao đổi gần nhất
   +'<th>Doanh thu</th><th></th>';
-Object.defineProperty(window,'RPT_SL_MASTER_HEAD',{get:()=>rptSlChonHetTh()+RPT_SL_MASTER_HEAD_SI.replace('<th>Phân loại KH</th>','<th>Phân loại KH'+dmBut('si_phan_loai')+'</th>')
+Object.defineProperty(window,'RPT_SL_MASTER_HEAD',{get:()=>rptSlChonHetTh()+RPT_SL_MASTER_HEAD_SI.replace('<th>Phân loại KH</th>','<th>Phân loại KH'+dmBut('si_phan_loai')+'</th>'+(rptSlType()==='Sỉ'?'<th>Nhóm KH'+dmBut('si_nhom_kh')+'</th>':''))
   .replace('<th>Tên cửa hàng</th>',rptSlType()==='Sỉ'?'<th>Tên cửa hàng</th>':'<th>Họ tên khách</th>')
   .replace('<th>Sales phụ trách</th>','<th>Sales phụ trách'+dmBut(rptSlType()==='Sỉ'?'sale_si':'sale_le')+'</th>')});
 // Ô TRẠNG THÁI đổi được ngay trên Master Lẻ (anh Hải 02/10/2026), như cột Phân loại bên Sỉ. Danh sách lấy từ danh mục;
@@ -11480,7 +11496,7 @@ function rptSlMasterHtmlRaw(){
         <span style="margin-left:auto;font-size:11px;color:var(--muted)">Doanh thu trong bộ lọc: <b style="color:var(--green)">${vnd(rev)}</b></span></div>
       <div class="tbl-scroll"><table>
         <thead><tr>${RPT_SL_MASTER_HEAD}</tr></thead>
-        <tbody>${rows||'<tr><td colspan="12">'+(q?rptSlTimRong(q):rptSlEmptyHtml(false))+rptSlTimDaGo(q)+'</td></tr>'}</tbody>
+        <tbody>${rows||'<tr><td colspan="'+(rptSlType()==='Sỉ'?13:12)+'">'+(q?rptSlTimRong(q):rptSlEmptyHtml(false))+rptSlTimDaGo(q)+'</td></tr>'}</tbody>
       </table></div>
       <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border-top:1px solid var(--border)">
         <button class="refresh-btn" ${page<=1?'disabled':''} onclick="rptSlSetMasterPage(${page-1})">‹ Trước</button>
