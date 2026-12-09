@@ -7557,6 +7557,9 @@ function rptSlThanhHangLoat(){
     +'<span style="display:inline-flex;gap:6px;align-items:center"><select id="hlPhanLoai" style="'+ip+'"><option value="">Đổi Phân loại KH…</option>'
       +rptSlPhanLoaiDs().filter(x=>x!=='Đã ra đơn').map(x=>'<option>'+e(x)+'</option>').join('')+'</select>'
       +'<button onclick="rptSlHangLoat(\'pl\',this)" class="refresh-btn" style="margin:0;padding:5px 12px;font-size:11.5px">Áp dụng</button></span>'
+    +(rptSlType()==='Sỉ'?'<span style="display:inline-flex;gap:6px;align-items:center"><select id="hlNhomKH" style="'+ip+'"><option value="__">Đổi Nhóm KH…</option><option value="">— để trống —</option>'
+      +RPT_SI_CHON.si_nhom_kh.map(x=>'<option>'+e(x)+'</option>').join('')+'</select>'
+      +'<button onclick="rptSlHangLoat(\'nhomkh\',this)" class="refresh-btn" style="margin:0;padding:5px 12px;font-size:11.5px">Áp dụng</button></span>':'')   // 09/12/2026
     +(dashSuaSale()?'<span style="display:inline-flex;gap:6px;align-items:center"><select id="hlSale" style="'+ip+'"><option value="__">Đổi Sale phụ trách…</option><option value="">— để trống —</option>'
       +rptSlSaleOptsHtml('')+'</select>'
       +'<button onclick="rptSlHangLoat(\'sale\',this)" class="refresh-btn" style="margin:0;padding:5px 12px;font-size:11.5px">Áp dụng</button></span>':'')
@@ -7596,6 +7599,7 @@ async function rptSlHangLoat(loai,el){
       if(bo.length){if(bo.length===ids.length)return alert('Các khách đã chọn đều đã chốt đơn — chỉ Admin đổi được Phân loại.');
         if(!confirm(bo.length+' khách đã chốt đơn sẽ được BỎ QUA (chỉ Admin đổi được). Tiếp tục với '+(ids.length-bo.length)+' khách còn lại?'))return;
         bo.forEach(id=>ids.splice(ids.indexOf(id),1));}}}
+  else if(loai==='nhomkh'){v=(document.getElementById('hlNhomKH')||{}).value;if(v==='__'||v===undefined)return alert('Chọn Nhóm KH');cot='si_nhom_kh';nhan='Nhóm khách hàng';}
   else{if(!dashSuaSale())return;v=(document.getElementById('hlSale')||{}).value;if(v==='__'||v===undefined)return alert('Chọn Sale phụ trách');cot='si_sale';nhan='Sale phụ trách';}
   // Sale ĐỘI KIA -> hỏi chuyển khách 1 lần cho cả lô (07/10/2026)
   const chuyen=cot==='si_sale'&&rptSlCanChuyen(v);
@@ -7866,7 +7870,7 @@ function rptSlParseMoney(raw){
 // Ô CHỌN của hồ sơ Sỉ -- đúng danh sách trong tab Dropdown List của sheet Sale Sỉ (anh Hải 24/9/2026).
 // Nhóm khách hàng: 3 giá trị dropdown bên sheet Sale Sỉ (anh Hải 25/9/2026).
 const RPT_SI_CHON={si_mo_hinh:['Hộ Kinh Doanh','Công Ty'],si_tai_chinh:['Thanh toán đúng hạn','Công nợ xấu'],
-  si_nhom_kh:['Khách buôn','Đại Lí','Đại Lí Chiến Lược']};
+  si_nhom_kh:['Khách buôn','Đại Lí','Đại Lí Chiến Lược','CTV','NPP']};   // + CTV, NPP (Jaycie đề nghị, 09/12/2026)
 // SẢN PHẨM QUAN TÂM (anh Hải 28/9/2026) -- job scripts/phan-loai-sp-quan-tam.js tự điền, Sale sửa tay được.
 const RPT_SI_SPQT_DS=['Đồ thờ','Nến','Hỗn hợp'];
 RPT_SI_CHON.mohinh=RPT_SI_CHON.si_mo_hinh;RPT_SI_CHON.taichinh=RPT_SI_CHON.si_tai_chinh;RPT_SI_CHON.nhom=RPT_SI_CHON.si_nhom_kh;
@@ -8386,10 +8390,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='07/12 14:03';
+const APP_VERSION='09/12 09:17';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=636;
+const APP_BAN=637;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -9903,7 +9907,7 @@ function rptSlBrandLoc(r){
   return ds.length?ds:[ten(rptSlBrandKhach(r))];
 }
 function rptSlApplyF(tab,list,opt){
-  const sale=rptSlF(tab,'sale'),br=rptSlF(tab,'brand'),sp=rptSlType()==='Sỉ'?rptSlF(tab,'sp'):'';
+  const sale=rptSlF(tab,'sale'),br=rptSlF(tab,'brand'),sp=rptSlType()==='Sỉ'?rptSlF(tab,'sp'):'',nk=rptSlType()==='Sỉ'?rptSlF(tab,'nhomkh'):'';
   // lọc Nguồn theo NHÃN RÕ (08/10/2026); giá trị lọc cũ "Online" / "Offline" không còn trong danh sách -> bỏ, đừng lọc ngầm ra 0
   let ng=rptSlF(tab,'nguon');if(ng){ng=ng.filter(x=>RPT_SL_NGUON_DS.includes(x));if(!ng.length)ng='';}
   const anOffKiot=tab==='master'&&!ng&&!(opt&&opt.tim);   // MASTER chưa chọn Nguồn -> tự ẩn "Offline · Kiot" (anh Hải 08/10/2026); đang tìm thì không ẩn
@@ -9916,6 +9920,7 @@ function rptSlApplyF(tab,list,opt){
     (ng?ng.includes(rptSlNguonNhan(r)):!(anOffKiot&&rptSlNguonNhan(r)==='Offline · Kiot'))&&
     (!st||st.includes(rptSlLocTT(r))||(st.includes(RPT_SL_TT_VIP)&&rptSlLaVip(r))||(st.includes(RPT_SL_TT_BL)&&rptSlLaBl(r))||(st.includes(RPT_SL_TT_AI)&&rptSlLaAi(r)))&&
     (!sp||sp.includes(r.siSpQT||'(chưa rõ)'))&&
+    (!nk||nk.includes(rptSiNhomKH(r)||'(chưa phân nhóm)'))&&
     (!br||rptSlBrandLoc(r).some(b=>br.includes(b))));
 }
 // Ô LỌC TÍCH CHỌN NHIỀU dùng chung (bộ lọc Master + Daily Task). Trạng thái lưu theo (loại khách, tab, k) -- rptSlFArr.
@@ -9950,7 +9955,8 @@ function rptSlFilterBar(tab){
   const one=(k,label,opts)=>rptSlMsLoc(tab,k,label,opts);
   return one('sale','Sales',sales)+one('status','Trạng thái',stats)+one('cham','Chăm sóc',RPT_SL_CHAM_DS)
     +one('nguon','Nguồn',RPT_SL_NGUON_DS.filter(x=>full.some(r=>rptSlNguonNhan(r)===x)))
-    +(rptSlType()==='Sỉ'?one('sp','Sản phẩm',[...new Set(RPT_SI_SPQT_DS),'(chưa rõ)']):'')+one('brand','Brand',brands);
+    +(rptSlType()==='Sỉ'?one('sp','Sản phẩm',[...new Set(RPT_SI_SPQT_DS),'(chưa rõ)'])
+      +one('nhomkh','Nhóm KH',[...new Set(RPT_SI_CHON.si_nhom_kh.concat(full.map(rptSiNhomKH).filter(Boolean))),'(chưa phân nhóm)']):'')+one('brand','Brand',brands);
 }
 // Dựng Master khá nặng (gộp đơn Pancake + Kiot + nhập tay). Một lần render gọi lại 3-8 lần với CÙNG
 // tham số -> nhớ kết quả theo (loại khách + kỳ lọc + phạm vi dữ liệu), xoá khi dữ liệu đổi.
@@ -10784,6 +10790,29 @@ async function rptSiSetPhanLoai(leadId,giaTri,el){
     if(el){el.disabled=false;el.style.opacity='1';el.style.borderColor=cu;}
     rptBaoLoi('Lưu phân loại KH',e);
   }
+}
+// NHÓM KHÁCH HÀNG SỈ (Jaycie đề nghị 08/12/2026, anh Hải giao 09/12/2026): Khách buôn / Đại Lí / Đại Lí Chiến Lược / CTV / NPP,
+// danh sách = bảng danh_muc loai si_nhom_kh (bút ✏ ở tiêu đề cột để thêm / đổi tên / đổi màu). Lưu saleretail_manual.si_nhom_kh,
+// cùng ô với hồ sơ khách. Chỉ để phân nhóm + lọc, KHÔNG đổi số liệu báo cáo.
+function rptSiNhomKH(r){return String(r.siNhomKH||'').trim();}
+function rptSiNhomKHSelect(r){
+  const v=rptSiNhomKH(r),ds=RPT_SI_CHON.si_nhom_kh;
+  const mau=(v&&dmMau('si_nhom_kh',v))||'var(--text2)';
+  const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const q=String.fromCharCode(39);
+  return '<td onclick="rptSlStop(event)">'
+    +'<select onchange="rptSiSetNhomKH('+q+e(r.leadId)+q+',this.value,this)"'
+    +' style="max-width:140px;height:26px;padding:1px 6px;border:1.5px solid '+(v?'color-mix(in srgb,'+mau+' 45%,transparent)':'var(--border)')
+    +';border-radius:20px;background:'+(v?'color-mix(in srgb,'+mau+' 12%,transparent)':'var(--surface)')
+    +';color:'+mau+';font-size:10.5px;font-weight:800;font-family:var(--font);cursor:pointer;outline:none">'
+    +'<option value=""'+(v?'':' selected')+'>—</option>'
+    +ds.concat(v&&!ds.includes(v)?[v]:[]).map(x=>'<option value="'+e(x)+'"'+(v===x?' selected':'')+'>'+e(x)+'</option>').join('')   // giữ giá trị cũ ngoài danh mục
+    +'</select></td>';
+}
+async function rptSiSetNhomKH(leadId,giaTri,el){
+  if(el){el.disabled=true;el.style.opacity='.6';}
+  try{await rptSlSaveManual(leadId,{si_nhom_kh:giaTri||null});rptSlXoaCache();rptSlRender();}   // rptSlSaveManual tự ghi nhật ký
+  catch(e){if(el){el.disabled=false;el.style.opacity='1';}rptBaoLoi('Lưu nhóm khách hàng',e);}
 }
 function rptSiPhanLoaiHtml(v,esc){
   const t=String(v||'').trim();
@@ -13663,6 +13692,7 @@ function rptSlCrmHtmlRaw(){
       +rptSlSaleO(r)   // tài khoản toàn quyền đổi Sale ngay trên CRM như Master (anh Hải 02/10/2026)
       +'<td class="name">'+rptSlTenKhach(r)+rptSlMaDuoiTen(r)+rptSlSdtDuoiTen(r)+'</td>'   // SĐT gộp dưới mã (anh Hải 02/10/2026)
       +rptSiPhanLoaiSelect(r)
+      +(rptSlType()==='Sỉ'?rptSiNhomKHSelect(r):'')   // Nhóm KH Sỉ chọn ngay ở CRM (09/12/2026)
       // TRAO ĐỔI GẦN NHẤT ở CRM: CHỈ bong bóng, không ghi nội dung (anh Hải 02/10/2026). Màu theo lượt gần nhất:
       // xanh dương = đã có lượt chăm sóc · trắng = chưa ai ghi. Cạnh đó là nút Ghi chú họp (đỏ = có việc chưa clear).
       +'<td onclick="rptSlStop(event)" style="white-space:nowrap"><div style="display:flex;gap:6px;justify-content:center">'+rptSiTraoDoiO(r)+'</div></td>'   // nút Ghi chú họp đã BỎ (anh Hải 05/10/2026)
@@ -13694,8 +13724,8 @@ function rptSlCrmHtmlRaw(){
     <div class="tbl-card">
       <div class="tbl-head"><div class="tbl-title">CRM — khách cần chăm sóc</div><div class="tbl-count">${num(list.length)}</div></div>
       <div class="tbl-scroll"><table>
-        <thead><tr>${rptSlChonHetTh()}<th>CS cuối</th><th>Nguồn</th><th>Sales phụ trách</th><th>${rptSlType()==='Sỉ'?'Tên cửa hàng':'Họ tên khách'}</th><th>Phân loại KH${dmBut('si_phan_loai')}</th><th>Hội thoại Pancake</th><th>Hẹn tiếp theo</th><th></th></tr></thead>
-        <tbody>${rows||'<tr><td colspan="9">'+(q?rptSlTimRong(q):rptSlEmptyHtml(false))+rptSlTimDaGo(q)+'</td></tr>'}</tbody>
+        <thead><tr>${rptSlChonHetTh()}<th>CS cuối</th><th>Nguồn</th><th>Sales phụ trách</th><th>${rptSlType()==='Sỉ'?'Tên cửa hàng':'Họ tên khách'}</th><th>Phân loại KH${dmBut('si_phan_loai')}</th>${rptSlType()==='Sỉ'?'<th>Nhóm KH'+dmBut('si_nhom_kh')+'</th>':''}<th>Hội thoại Pancake</th><th>Hẹn tiếp theo</th><th></th></tr></thead>
+        <tbody>${rows||'<tr><td colspan="'+(rptSlType()==='Sỉ'?10:9)+'">'+(q?rptSlTimRong(q):rptSlEmptyHtml(false))+rptSlTimDaGo(q)+'</td></tr>'}</tbody>
       </table></div>
       <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border-top:1px solid var(--border)">
         <button class="refresh-btn" ${page<=1?'disabled':''} onclick="rptSlSetCrmPage(${page-1})">‹ Trước</button>
