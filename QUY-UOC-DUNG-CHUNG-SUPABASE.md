@@ -14,6 +14,7 @@ Soạn 29/9/2026 bởi Monsieur Claude.
 | Kế toán (tài chính) | hh-vibecode/ke-toan | `kt_` / `kt-` | Đăng ký 1/10/2026. Vào app bằng mã truy cập riêng (như QC), không dùng `dang-nhap` |
 | Dashboard-Meta (cũ) | hh-vibecode/Dashboard-Meta | — | CHỈ ĐỌC. 8/10/2026 đã KHOÁ: repo private, web tắt |
 | Văn phòng ảo (Mr.Mon) | hh-vibecode/van-phong-ao | `vp_` / `vp-` | Đăng ký 20/10/2026. Đăng nhập riêng (tài khoản của anh Hải, kiểm ở Edge Function `vp-api`), không dùng `dang-nhap`. Bảng bật RLS, anon không đọc |
+| Vận hành đơn (kho → vận chuyển) | hh-vibecode/van-hanh-don *(dự kiến)* | `vh_` / `vh-` | Giữ chỗ 9/12/2026 (chưa tạo gì trong CSDL). Đọc `kiot_orders` / `kiot_invoices` (chỉ đọc), ghi `vh_*` + bucket `vh-don` |
 | *(app mới)* | … | `xx_` / `xx-` | tiền tố 2–4 chữ, không trùng |
 
 ## 2. Ai sở hữu bảng nào
