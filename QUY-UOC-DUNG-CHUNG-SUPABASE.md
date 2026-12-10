@@ -15,6 +15,7 @@ Soạn 29/9/2026 bởi Monsieur Claude.
 | Dashboard-Meta (cũ) | hh-vibecode/Dashboard-Meta | — | CHỈ ĐỌC. 8/10/2026 đã KHOÁ: repo private, web tắt |
 | Văn phòng ảo (Mr.Mon) | hh-vibecode/van-phong-ao | `vp_` / `vp-` | Đăng ký 20/10/2026. Đăng nhập riêng (tài khoản của anh Hải, kiểm ở Edge Function `vp-api`), không dùng `dang-nhap`. Bảng bật RLS, anon không đọc |
 | Vận hành đơn (kho → vận chuyển) | hh-vibecode/van-hanh-don *(dự kiến)* | `vh_` / `vh-` | Giữ chỗ 9/12/2026 (chưa tạo gì trong CSDL). Đọc `kiot_orders` / `kiot_invoices` (chỉ đọc), ghi `vh_*` + bucket `vh-don` |
+| Catalog sản phẩm (Sale xem hàng / lấy ảnh / kiểm tồn) | hh-vibecode/catalog-sp *(dự kiến, thư mục `D:\catalog-sp`)* | `sp_` / `sp-` | Đăng ký 10/12/2026. ĐÃ có trong CSDL: bảng `sp_*`, view `sp_mau_v`, Edge `sp-dong-bo` (chỉ GET hàng hoá Kiot), pg_cron `sp-dong-bo-15p` (8,23,38,53 mỗi giờ) + `sp-dong-bo-dem` (2h10 VN), secrets `SP_*`. Đăng nhập qua `dang-nhap`, quyền sửa = quản trị hoặc mã `sp-sua` |
 | *(app mới)* | … | `xx_` / `xx-` | tiền tố 2–4 chữ, không trùng |
 
 ## 2. Ai sở hữu bảng nào
