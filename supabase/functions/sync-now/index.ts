@@ -46,15 +46,29 @@ Deno.serve(async (req) => {
     headers: { Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github+json',
       'Content-Type': 'application/json', 'User-Agent': 'mkt-sale-app' },
   });
-  const running = await gh('/actions/workflows/' + wf + '/runs?per_page=5')
+  const chua = await gh('/actions/workflows/' + wf + '/runs?per_page=10')
     .then((r) => r.json()).then((d) => (d.workflow_runs || []).filter((x: any) => x.status !== 'completed'))
     .catch(() => []);
-  if (running.length) return json({ error: 'Job đang chạy rồi, đợi nó xong đã', running: running.length }, 429);
+  // TỰ GỠ LƯỢT KẸT (11/12/2026): lượt sync-datahub 47900078454 kẹt "queued" trên GitHub từ 08/12 02:20 VN -> hàm này coi là
+  // "đang chạy", từ chối MỌI lượt sau suốt 4 ngày (Pancake, gắn thẻ QC, tạo đơn hội thoại đứng hết). Giờ: xếp hàng quá 30 phút
+  // hoặc chạy quá 2 tiếng (bình thường 1–3 phút, backfill vài chục phút) = kẹt -> huỷ (cancel, không được thì force-cancel), bỏ qua.
+  const now = Date.now(), ket: number[] = [];
+  const running = chua.filter((x: any) => {
+    const tuoi = now - new Date(x.run_started_at || x.created_at).getTime();
+    const k = (x.status === 'queued' || x.status === 'pending' || x.status === 'waiting') ? tuoi > 30 * 60e3 : tuoi > 120 * 60e3;
+    if (k) ket.push(x.id);
+    return !k;
+  });
+  for (const id of ket) {
+    const c = await gh('/actions/runs/' + id + '/cancel', { method: 'POST' }).catch(() => null);
+    if (!c || !c.ok) await gh('/actions/runs/' + id + '/force-cancel', { method: 'POST' }).catch(() => null);
+  }
+  if (running.length) return json({ error: 'Job đang chạy rồi, đợi nó xong đã', running: running.length, da_huy_ket: ket }, 429);
 
   const res = await gh('/actions/workflows/' + wf + '/dispatches', {
     method: 'POST',
     body: JSON.stringify({ ref: 'main', inputs: backfill ? { backfill: 'true' } : {} }),
   });
   if (!res.ok) return json({ error: 'GitHub trả lỗi ' + res.status + ': ' + (await res.text()).slice(0, 200) }, 502);
-  return json({ ok: true, job, workflow: wf, backfill });
+  return json({ ok: true, job, workflow: wf, backfill, da_huy_ket: ket });
 });

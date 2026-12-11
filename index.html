@@ -249,6 +249,7 @@ td.name{max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:700;f
 @keyframes spin{to{transform:rotate(360deg)}}
 /* Nút đỏ nhấp nháy cạnh logo khi token chết (anh Hải 03/12/2026) */
 @keyframes tokenNhay{0%,100%{background:#dc2626;box-shadow:0 0 0 0 rgba(239,68,68,.75)}50%{background:#7f1d1d;box-shadow:0 0 0 7px rgba(239,68,68,0)}}
+.cb-nho{margin-left:8px;padding:5px 12px;border:none;border-radius:999px;background:#d97706;color:#fff;font:800 11.5px var(--font);white-space:nowrap;cursor:pointer}
 .token-die{margin-left:8px;padding:5px 12px;border:none;border-radius:999px;background:#dc2626;color:#fff;font:800 11.5px var(--font);white-space:nowrap;cursor:pointer;animation:tokenNhay 1s ease-in-out infinite}
 .err-box{background:var(--red-l);border:1.5px solid #fecaca;border-radius:12px;padding:18px 22px;color:var(--red);font-size:13px;margin:16px 0;font-weight:600}
 /* ── HUBSPOT: thanh trên + thanh menu xanh than, mục chọn có vạch cam bên trái ── */
@@ -500,7 +501,7 @@ a.cv-lk:hover{color:var(--accent);text-decoration:underline}
   <button class="sb-toggle" onclick="toggleSidebar()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="top-logo">
     <span class="top-logo-text">APP <span>MKT/SALE</span></span>
-    <span id="tokenDie"></span>
+    <span id="tokenDie"></span><span id="canhBao"></span>
   </div>
   <div class="topbar-right">
   <span id="dangXem" style="display:flex;align-items:center"></span>
@@ -508,7 +509,7 @@ a.cv-lk:hover{color:var(--accent);text-decoration:underline}
   <span id="viewAsBox" style="display:none;align-items:center;gap:7px"></span>
   <!-- CHUÔNG THÔNG BÁO kiểu Facebook + nút CÀI ĐẶT (Sáng/Tối, Đăng xuất) -- anh Hải 08/10/2026; bỏ nút "Tải lại dữ liệu" -->
   <span style="position:relative">
-    <button class="settings-btn" id="tbChuong" onclick="tbBam(event)" title="Thông báo" style="position:relative"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="tbSo" style="display:none;position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#e11d48;color:#fff;font-size:10.5px;font-weight:800;line-height:18px;text-align:center;border:2px solid #213343"></span></button>
+    <button class="settings-btn" id="tbChuong" onclick="tbBam(event)" title="Thông báo" style="position:relative;display:none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="tbSo" style="display:none;position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#e11d48;color:#fff;font-size:10.5px;font-weight:800;line-height:18px;text-align:center;border:2px solid #213343"></span></button>
     <div id="tbHop" style="display:none;position:absolute;top:42px;right:0;z-index:700;width:380px;max-width:calc(100vw - 24px);max-height:72vh;overflow:auto;background:var(--surface);color:var(--text);border:1.5px solid var(--border);border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.3)"></div>
   </span>
   <span style="position:relative">
@@ -8390,10 +8391,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='09/12 09:31';
+const APP_VERSION='11/12 16:39';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=638;
+const APP_BAN=639;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -8470,6 +8471,38 @@ function tokenBam(ten,luc){
   alert('Token '+ten+(ten==='GitHub'?' có thể đã chết: không job đồng bộ nào chạy từ ':' chết từ ')
     +new Date(luc).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})
     +(ten==='Pancake'?'\n\nCopy khoá Pancake mới rồi nhắn Claude "khoá trong clipboard".':'\n\nNhắn Claude xử lý.'));
+}
+// ── CẢNH BÁO DỮ LIỆU = NÚT ĐỎ NHẤP NHÁY CẠNH LOGO + POPUP (anh Hải 11/12/2026, sau vụ đồng bộ Pancake đứng 4 ngày mà chỉ nằm trong chuông:
+// "lỗi to phải báo cảnh báo nhấp nháy trên app hoặc popup", "popup vs cảnh báo trên taskbar giống lỗi token", "bỏ cái chuông đi").
+// Nguồn = dlKiem() (tính trong tbTinh, 5 phút / lần, chỉ Admin). Lỗi TO (to:1: đồng bộ đứng / lỗi, job tạo đơn đứng, QC đứng, token, so khớp
+// lỗi / đứng, đơn Pancake không vào báo cáo) -> mỗi lỗi 1 nút đỏ nhấp nháy + POPUP TỰ BẬT khi lỗi mới xuất hiện (mỗi lỗi bật 1 lần / phiên
+// trình duyệt, tắt app mở lại là bật lại nếu còn lỗi). Cảnh báo NHỎ (Kế toán lệch / tên lạ / chưa gửi số…) -> gom 1 nút cam, không tự bật.
+function cbVe(dl){
+  const o=document.getElementById('canhBao');if(!o)return;
+  window._cbDl=dl||[];
+  const to=window._cbDl.filter(x=>x.to),nho=window._cbDl.filter(x=>!x.to),e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  o.innerHTML=to.map(x=>'<button class="token-die" onclick="cbMo()" title="Bấm xem chi tiết">! '+e(x.nhan||'Lỗi dữ liệu')+'</button>').join('')
+    +(nho.length?'<button class="cb-nho" onclick="cbMo()" title="'+e(nho.map(x=>x.nhan).join(' · '))+'">! '+nho.length+' cảnh báo cần xem</button>':'');
+  let da={};try{da=JSON.parse(sessionStorage.getItem('cbDaBat')||'{}');}catch(x){}
+  const moi=to.filter(x=>!da[x.nhan]);
+  if(moi.length){moi.forEach(x=>da[x.nhan]=1);try{sessionStorage.setItem('cbDaBat',JSON.stringify(da));}catch(x){}cbMo();}
+}
+function cbMo(){
+  const dl=window._cbDl||[];let m=document.getElementById('cbPopup');
+  if(!dl.length){if(m)m.remove();return;}
+  if(!m){m=document.createElement('div');m.id='cbPopup';document.body.appendChild(m);}
+  const dong=x=>'<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;line-height:1.5">'
+    +'<span style="flex:0 0 20px;height:20px;border-radius:50%;background:'+(x.to?'#dc2626':'#d97706')+';color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;margin-top:1px">!</span><span>'+x.cau+'</span></div>';
+  const to=dl.filter(x=>x.to),nho=dl.filter(x=>!x.to);
+  m.innerHTML='<div onclick="if(event.target===this)this.parentNode.remove()" style="position:fixed;inset:0;z-index:5000;background:rgba(15,23,42,.45);display:flex;align-items:flex-start;justify-content:center;padding:70px 12px">'
+    +'<div style="width:560px;max-width:100%;max-height:78vh;overflow:auto;background:var(--surface);color:var(--text);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.35);border-top:5px solid #dc2626">'
+    +'<div style="display:flex;align-items:center;padding:14px 18px 6px"><b style="font-size:16px;color:#dc2626">Cảnh báo dữ liệu</b>'
+    +'<button onclick="document.getElementById(\'cbPopup\').remove()" style="margin-left:auto;border:none;background:none;font-size:18px;cursor:pointer;color:var(--muted)">✕</button></div>'
+    +'<div style="padding:0 18px 14px">'
+    +(to.length?'<div style="font-size:10.5px;font-weight:800;color:#dc2626;text-transform:uppercase;letter-spacing:.05em;margin-top:6px">Lỗi lớn · '+to.length+'</div>'+to.map(dong).join(''):'')
+    +(nho.length?'<div style="font-size:10.5px;font-weight:800;color:#d97706;text-transform:uppercase;letter-spacing:.05em;margin-top:12px">Cần xem · '+nho.length+'</div>'+nho.map(dong).join(''):'')
+    +'<div style="font-size:11.5px;color:var(--muted);margin-top:10px">Nút đỏ cạnh logo tự tắt khi hết lỗi (kiểm lại 5 phút / lần). Nhắn Claude xử lý.</div>'
+    +'</div></div></div>';
 }
 // "Data làm mới X phút trước" (anh Hải 08/10/2026: đừng ghi giờ, ghi bao lâu trước). Đếm lại mỗi phút, không tải lại.
 function dataMoiTruoc(t){const p=Math.max(0,Math.floor((Date.now()-new Date(t).getTime())/60000));
@@ -8554,32 +8587,37 @@ async function dlKiem(){
     DL_NGUON.forEach(([src,ten,nguong])=>{
       const l=log.filter(x=>x.source===src&&x.status!=='running'),ok=l.find(x=>x.status==='success'),loi=l.filter(x=>x.status!=='success'&&(!ok||x.started_at>ok.started_at));
       const ly=loi[0]&&loi[0].error_message?' — lỗi: '+e(String(loi[0].error_message).slice(0,120)):'';
-      if(!ok)ra.push({cau:'<b>'+ten+'</b>: 3 ngày nay không có lượt nào thành công'+ly});
-      else if(phut(ok.finished_at||ok.started_at)>nguong)ra.push({cau:'<b>'+ten+'</b> đứng: lần thành công cuối '+dataMoiTruoc(ok.finished_at||ok.started_at)+(loi.length?' · '+loi.length+' lượt lỗi sau đó':'')+ly});
-      else if(loi.length>=2)ra.push({cau:'<b>'+ten+'</b>: '+loi.length+' lượt gần nhất bị lỗi'+ly});
+      if(!ok)ra.push({to:1,nhan:ten+' đứng',cau:'<b>'+ten+'</b>: 3 ngày nay không có lượt nào thành công'+ly});
+      else if(phut(ok.finished_at||ok.started_at)>nguong)ra.push({to:1,nhan:ten+' đứng',cau:'<b>'+ten+'</b> đứng: lần thành công cuối '+dataMoiTruoc(ok.finished_at||ok.started_at)+(loi.length?' · '+loi.length+' lượt lỗi sau đó':'')+ly});
+      else if(loi.length>=2)ra.push({to:1,nhan:ten+' lỗi',cau:'<b>'+ten+'</b>: '+loi.length+' lượt gần nhất bị lỗi'+ly});
     });
-  }catch(x){ra.push({cau:'Không đọc được nhật ký đồng bộ: '+e(x.message)});}
+  }catch(x){ra.push({to:1,nhan:'Không đọc được nhật ký đồng bộ',cau:'Không đọc được nhật ký đồng bộ: '+e(x.message)});}
   try{const j=(await sbFetchAll('job_moc','select=ten,luc,ghi_chu')).find(x=>x.ten==='tu-tao-don-hoi-thoai');
     // job chạy mỗi tiếng 6h–22h (05/11/2026): trong giờ đó quá 2 tiếng chưa chạy, hoặc quá 9 tiếng ở bất kỳ lúc nào -> báo
     const gioVN=new Date(now+7*3600e3).getUTCHours();
-    if(j&&(phut(j.luc)>9*60||(gioVN>=7&&gioVN<=23&&phut(j.luc)>120)))ra.push({cau:'<b>Job tự tạo đơn từ hội thoại</b> (mỗi tiếng 6h–22h) chưa chạy từ '+dataMoiTruoc(j.luc)+' — khách để SĐT trên page có thể chưa vào app'});}catch(x){}
+    if(j&&(phut(j.luc)>9*60||(gioVN>=7&&gioVN<=23&&phut(j.luc)>120)))ra.push({to:1,nhan:'Job tạo đơn hội thoại đứng',cau:'<b>Job tự tạo đơn từ hội thoại</b> (mỗi tiếng 6h–22h) chưa chạy từ '+dataMoiTruoc(j.luc)+' — khách để SĐT trên page có thể chưa vào app'});}catch(x){}
+  // 7. DỮ LIỆU QC (11/12/2026): mục Khách tiềm năng QC ở Daily Task đọc view QC dựng trên sale_response_review (QC kéo mỗi giờ phút :25)
+  //    -> trong giờ 8h–23h VN quá 3 tiếng không có hội thoại nào được chấm = QC đứng (báo, App QC sửa)
+  try{const q=(await sbFetchAll('sale_response_review','select=reviewed_at&reviewed_at=not.is.null&order=reviewed_at.desc&limit=1'))[0];
+    const gioVN=new Date(now+7*3600e3).getUTCHours();
+    if(q&&gioVN>=8&&gioVN<=23&&phut(q.reviewed_at)>180)ra.push({to:1,nhan:'Dữ liệu QC đứng',cau:'<b>Dữ liệu QC đứng</b>: lần chấm hội thoại cuối '+dataMoiTruoc(q.reviewed_at)+' — mục Khách tiềm năng QC ở Daily Task không có khách mới, báo App QC'});}catch(x){}
   // 6. SO KHỚP KIOT ↔ APP (10/11/2026): lượt gần nhất còn lệch / lỗi, hoặc quá 17 tiếng chưa có lượt nào (khung 7h + 22h VN)
   try{const r=await fetch(SUPABASE_URL+'/rest/v1/kiot_so_khop?select=chay_luc,trang_thai,so_lech,ghi_chu,ke_toan&trang_thai=neq.running&order=chay_luc.desc&limit=1&offset=0',{headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY}});
     const x=r.ok?(await r.json())[0]:null,xem=' <button onclick="event.stopPropagation();sbAdminGo(\'sokhop\')" style="border:1px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:6px;padding:1px 7px;font:700 11px inherit;cursor:pointer">Xem So khớp</button>';
-    if(x&&(x.trang_thai==='lech'||x.trang_thai==='loi'))ra.push({cau:'<b>So khớp Kiot ↔ App '+(x.trang_thai==='loi'?'bị lỗi':'còn lệch')+'</b> (lượt '+dataMoiTruoc(x.chay_luc)+'): '+e(String(x.ghi_chu||'').slice(0,160))+xem});
-    else if(x&&phut(x.chay_luc)>17*60)ra.push({cau:'<b>So khớp Kiot ↔ App</b> chưa chạy từ '+dataMoiTruoc(x.chay_luc)+' (khung 7h + 22h)'+xem});
-    const kt=x&&x.ke_toan;if(kt&&(kt.loi||kt.so_lech))ra.push({cau:'<b>App Kế toán '+(kt.loi?'— chưa đọc được dữ liệu':'lệch Kiot '+kt.so_lech+' mã')+'</b> (check chéo lượt '+dataMoiTruoc(x.chay_luc)+'): '
+    if(x&&(x.trang_thai==='lech'||x.trang_thai==='loi'))ra.push({to:x.trang_thai==='loi'?1:0,nhan:'So khớp Kiot '+(x.trang_thai==='loi'?'lỗi':'lệch'),cau:'<b>So khớp Kiot ↔ App '+(x.trang_thai==='loi'?'bị lỗi':'còn lệch')+'</b> (lượt '+dataMoiTruoc(x.chay_luc)+'): '+e(String(x.ghi_chu||'').slice(0,160))+xem});
+    else if(x&&phut(x.chay_luc)>17*60)ra.push({to:1,nhan:'So khớp Kiot đứng',cau:'<b>So khớp Kiot ↔ App</b> chưa chạy từ '+dataMoiTruoc(x.chay_luc)+' (khung 7h + 22h)'+xem});
+    const kt=x&&x.ke_toan;if(kt&&(kt.loi||kt.so_lech))ra.push({nhan:'Kế toán lệch Kiot',cau:'<b>App Kế toán '+(kt.loi?'— chưa đọc được dữ liệu':'lệch Kiot '+kt.so_lech+' mã')+'</b> (check chéo lượt '+dataMoiTruoc(x.chay_luc)+'): '
       +e((kt.lech||[]).slice(0,4).map(y=>y.code+' '+y.kieu.split(' ·')[0]).join(', '))+((kt.lech||[]).length>4?'…':'')+' — chuyển lời Kế toán'+xem});
     // SO DOANH THU 2 APP mỗi đêm (17/11/2026): chỉ lấy vài trường nhỏ của cột doanh_thu (cột đầy đủ nặng)
     const r2=await fetch(SUPABASE_URL+'/rest/v1/kiot_so_khop?select=dt_luc:doanh_thu->>luc,dt_cu:doanh_thu->kt_cu,dt_ktluc:doanh_thu->>kt_luc,dt_tenla:doanh_thu->ten_la,dt_moi:doanh_thu->can_xem_moi&doanh_thu=not.is.null&order=chay_luc.desc&limit=1&offset=0',{headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY}});
     const y=r2.ok?(await r2.json())[0]:null;
-    if(!y||phut(y.dt_luc)>30*60)ra.push({cau:'<b>So đơn app MKT ↔ Kế toán</b> chưa chạy '+(y?'từ '+dataMoiTruoc(y.dt_luc):'lượt nào')+' (đêm, khung 22h)'+xem});
-    else if(y.dt_cu)ra.push({cau:'<b>So đơn 2 app: Kế toán '+(y.dt_ktluc?'chưa gửi số mới (lần cuối '+dataMoiTruoc(y.dt_ktluc)+')':'chưa gửi số')+'</b> — chuyển lời Kế toán'+xem});
+    if(!y||phut(y.dt_luc)>30*60)ra.push({nhan:'So đơn 2 app chưa chạy',cau:'<b>So đơn app MKT ↔ Kế toán</b> chưa chạy '+(y?'từ '+dataMoiTruoc(y.dt_luc):'lượt nào')+' (đêm, khung 22h)'+xem});
+    else if(y.dt_cu)ra.push({nhan:'Kế toán chưa gửi số',cau:'<b>So đơn 2 app: Kế toán '+(y.dt_ktluc?'chưa gửi số mới (lần cuối '+dataMoiTruoc(y.dt_ktluc)+')':'chưa gửi số')+'</b> — chuyển lời Kế toán'+xem});
     // đơn lệch CẦN XEM mới phát sinh so với lượt trước (đơn cũ đã báo thì không báo lại mỗi đêm)
-    if(y&&Number(y.dt_moi)>0)ra.push({cau:'<b>So đơn 2 app (kênh / Sale): '+Number(y.dt_moi)+' đơn lệch mới cần xem</b> (lượt '+dataMoiTruoc(y.dt_luc)+')'+xem});
-    if(y&&Array.isArray(y.dt_tenla)&&y.dt_tenla.length)ra.push({cau:'<b>Tên nhân sự lạ bên Kế toán</b> (không ghép được với app MKT): '+e(y.dt_tenla.slice(0,4).map(z=>z.ten).join(', '))+(y.dt_tenla.length>4?'…':'')+xem});}catch(x){}
+    if(y&&Number(y.dt_moi)>0)ra.push({nhan:'Đơn lệch Kế toán',cau:'<b>So đơn 2 app (kênh / Sale): '+Number(y.dt_moi)+' đơn lệch mới cần xem</b> (lượt '+dataMoiTruoc(y.dt_luc)+')'+xem});
+    if(y&&Array.isArray(y.dt_tenla)&&y.dt_tenla.length)ra.push({nhan:'Tên lạ bên Kế toán',cau:'<b>Tên nhân sự lạ bên Kế toán</b> (không ghép được với app MKT): '+e(y.dt_tenla.slice(0,4).map(z=>z.ten).join(', '))+(y.dt_tenla.length>4?'…':'')+xem});}catch(x){}
   const conNgay=Math.floor((new Date(PANCAKE_TOKEN_HET).getTime()-now)/864e5);
-  if(conNgay<=7)ra.push({cau:'<b>Token Pancake '+(conNgay<0?'ĐÃ HẾT HẠN':'còn '+conNgay+' ngày là hết hạn')+'</b> ('+dmy(PANCAKE_TOKEN_HET.slice(0,10))+') — copy khoá Pancake mới rồi nhờ Claude thay, hết hạn là mọi đồng bộ Pancake dừng'});
+  if(conNgay<=7)ra.push({to:1,nhan:'Token Pancake '+(conNgay<0?'hết hạn':'sắp hết hạn'),cau:'<b>Token Pancake '+(conNgay<0?'ĐÃ HẾT HẠN':'còn '+conNgay+' ngày là hết hạn')+'</b> ('+dmy(PANCAKE_TOKEN_HET.slice(0,10))+') — copy khoá Pancake mới rồi nhờ Claude thay, hết hạn là mọi đồng bộ Pancake dừng'});
   // mục 4 + 5 phải dựng danh sách khách (~1,3 giây) -> chỉ tính lại mỗi 15 phút, khi có đơn mới về hoặc vừa chọn tay Lẻ / Sỉ (sửa lag 05/11/2026)
   const nangKhoa=(window._dhLoaiSuaVer||0)+'|'+dhOrders.length;let nang=window._dlNang;
   if(!nang||nang.khoa!==nangKhoa||now-nang.luc>15*60000){const raCu=ra,nangDs=[];ra=nangDs;
@@ -8589,7 +8627,7 @@ async function dlKiem(){
     const coSdt=o=>String(o.phone||'').replace(/\D/g,'').length>=9;
     const lac=dhOrders.filter(o=>String(o.order_date||'').slice(0,10)>=tu&&!dhHuy(o)&&!co.has(o)
       &&(coSdt(o)||dhIsQualified(o)||/TIỀM NĂNG|CHỐT ĐƠN/i.test(String(o.customer_tags||'')))&&!(rptSlManual[rptSlLeadId(o)]||{}).excluded);
-    if(lac.length)ra.push({cau:'<b>'+lac.length+' đơn Pancake</b> 3 ngày gần đây có SĐT / đủ thẻ mà <b>không hiện ở báo cáo Lẻ / Sỉ nào</b>: '
+    if(lac.length)ra.push({to:1,nhan:lac.length+' đơn Pancake không vào báo cáo',cau:'<b>'+lac.length+' đơn Pancake</b> 3 ngày gần đây có SĐT / đủ thẻ mà <b>không hiện ở báo cáo Lẻ / Sỉ nào</b>: '
       +lac.slice(0,4).map(o=>e(o.customer_name||'?')+' ('+e(o.shop_name||'')+')').join(', ')+(lac.length>4?'…':'')});
   }catch(x){}
   // 5. ĐƠN PAGE SHIDAI GẮN KH LẺ: 10/11/2026 CHUYỂN SANG CHUÔNG CỦA SALE PHỤ TRÁCH (anh Hải: "ý t là gắn nhầm khách sỉ lẻ nữa ấy, m cứ gửi hoài")
@@ -8615,6 +8653,8 @@ async function dlLoai(leadId,v,nut){
 function tbGioVN(t){return new Date(new Date(t).getTime()+7*3600e3).toISOString().slice(0,10);}
 async function tbTinh(){
   if(!localStorage.getItem('dashUser'))return;
+  // BỎ CHUÔNG (anh Hải 11/12/2026: "bỏ cái chuông đi t k cần nữa") -> chỉ còn tính CẢNH BÁO DỮ LIỆU cho Admin, hiện nút đỏ + popup (cbVe)
+  if(!dashToanQuyen()){cbVe([]);return;}
   if(_tb.dangTinh){_tb.lai=true;return;}
   if(tai2Sau(tbTinh))return;   // chuông tính nặng: đợi trang đang mở tải xong phần ngầm (18/11/2026)   // đang tính dở mà đổi Xem như -> tính lại ngay sau
   if(!dashCan('report-saleretail')&&!dashCan('report-salesi'))return;
@@ -8655,9 +8695,9 @@ async function tbTinh(){
     ds.sort((a,b)=>String(b.luc).localeCompare(String(a.luc)));
     // admin: việc quá hạn + phiếu tạm TTV mới bị gỡ trong 7 ngày gần nhất (cũ hơn vẫn nằm trong danh sách, không đếm)
     const so=ds.filter(x=>admin?(x.kieu==='qua'||(x.kieu==='tam'&&Date.now()-new Date(x.luc).getTime()<7*86400000)):(x.kieu==='giao'||x.kieu==='ngo'||x.kieu==='sile')).length;   // 12/10/2026 bỏ bước Xác nhận -> admin chỉ đếm việc quá hạn
-    const dl=admin?await dlKiem():[];   // cảnh báo dữ liệu: chỉ admin, mỗi lỗi tính 1 vào số đỏ (05/11/2026)
+    const dl=dashToanQuyen()?await dlKiem():[];   // cảnh báo dữ liệu: chỉ admin, mỗi lỗi tính 1 vào số đỏ (05/11/2026)
     const lai=_tb.lai;_tb={ds:ds.slice(0,80),so:so+dl.length,nguoi,todo,admin,dl,luc:Date.now(),dangTinh:false};if(lai)setTimeout(tbTinh,50);
-    tbVeSo();
+    tbVeSo();cbVe(dl);
     const h=document.getElementById('tbHop');if(h&&h.style.display==='block')tbVe();
   }catch(e){_tb.dangTinh=false;console.warn('[Thông báo]',e.message);}
 }
