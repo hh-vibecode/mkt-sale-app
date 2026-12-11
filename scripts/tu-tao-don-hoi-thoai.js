@@ -24,7 +24,7 @@ if (!KHOA || !TOKEN) { console.error('Thiếu SUPABASE_SERVICE_ROLE_KEY / PANCAK
 const XEM = process.env.KHO === '1';
 
 const MOC_BAT_DAU = Date.parse('2026-09-27T17:00:00Z');       // 00:00 ngày 28/9/2026 giờ VN
-const CUA_SO = 3 * 864e5;                                     // mỗi lượt xét hội thoại cập nhật trong 3 ngày gần nhất
+const CUA_SO = (Number(process.env.CUA_SO_NGAY) || 3) * 864e5;                                    // mỗi lượt xét hội thoại cập nhật trong 3 ngày gần nhất
 const SHIDAI = 1943052948;
 // page Facebook -> shop POS (lấy theo đơn thật trong datahub_orders)
 const PAGE_SHOP = {
