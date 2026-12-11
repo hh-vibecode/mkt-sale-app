@@ -8391,10 +8391,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='11/12 16:39';
+const APP_VERSION='11/12 17:00';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=639;
+const APP_BAN=640;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -8475,12 +8475,12 @@ function tokenBam(ten,luc){
 // ── CẢNH BÁO DỮ LIỆU = NÚT ĐỎ NHẤP NHÁY CẠNH LOGO + POPUP (anh Hải 11/12/2026, sau vụ đồng bộ Pancake đứng 4 ngày mà chỉ nằm trong chuông:
 // "lỗi to phải báo cảnh báo nhấp nháy trên app hoặc popup", "popup vs cảnh báo trên taskbar giống lỗi token", "bỏ cái chuông đi").
 // Nguồn = dlKiem() (tính trong tbTinh, 5 phút / lần, chỉ Admin). Lỗi TO (to:1: đồng bộ đứng / lỗi, job tạo đơn đứng, QC đứng, token, so khớp
-// lỗi / đứng, đơn Pancake không vào báo cáo) -> mỗi lỗi 1 nút đỏ nhấp nháy + POPUP TỰ BẬT khi lỗi mới xuất hiện (mỗi lỗi bật 1 lần / phiên
-// trình duyệt, tắt app mở lại là bật lại nếu còn lỗi). Cảnh báo NHỎ (Kế toán lệch / tên lạ / chưa gửi số…) -> gom 1 nút cam, không tự bật.
+// lỗi / đứng / lệch, đơn Pancake không vào báo cáo, so khớp khách tiềm năng QC) -> mỗi lỗi 1 nút đỏ nhấp nháy + POPUP TỰ BẬT khi lỗi mới
+// (1 lần / lỗi / phiên trình duyệt). CHỈ lỗi không tự xử lý được dẫn tới THIẾU DATA + hỏng token (anh Hải 11/12/2026); mục Kế toán / so đơn 2 app đã bỏ.
 function cbVe(dl){
   const o=document.getElementById('canhBao');if(!o)return;
   window._cbDl=dl||[];
-  const to=window._cbDl.filter(x=>x.to),nho=window._cbDl.filter(x=>!x.to),e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const to=window._cbDl.filter(x=>x.to),nho=[],e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   o.innerHTML=to.map(x=>'<button class="token-die" onclick="cbMo()" title="Bấm xem chi tiết">! '+e(x.nhan||'Lỗi dữ liệu')+'</button>').join('')
     +(nho.length?'<button class="cb-nho" onclick="cbMo()" title="'+e(nho.map(x=>x.nhan).join(' · '))+'">! '+nho.length+' cảnh báo cần xem</button>':'');
   let da={};try{da=JSON.parse(sessionStorage.getItem('cbDaBat')||'{}');}catch(x){}
@@ -8488,7 +8488,7 @@ function cbVe(dl){
   if(moi.length){moi.forEach(x=>da[x.nhan]=1);try{sessionStorage.setItem('cbDaBat',JSON.stringify(da));}catch(x){}cbMo();}
 }
 function cbMo(){
-  const dl=window._cbDl||[];let m=document.getElementById('cbPopup');
+  const dl=(window._cbDl||[]).filter(x=>x.to);let m=document.getElementById('cbPopup');
   if(!dl.length){if(m)m.remove();return;}
   if(!m){m=document.createElement('div');m.id='cbPopup';document.body.appendChild(m);}
   const dong=x=>'<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;line-height:1.5">'
@@ -8601,21 +8601,18 @@ async function dlKiem(){
   try{const q=(await sbFetchAll('sale_response_review','select=reviewed_at&reviewed_at=not.is.null&order=reviewed_at.desc&limit=1'))[0];
     const gioVN=new Date(now+7*3600e3).getUTCHours();
     if(q&&gioVN>=8&&gioVN<=23&&phut(q.reviewed_at)>180)ra.push({to:1,nhan:'Dữ liệu QC đứng',cau:'<b>Dữ liệu QC đứng</b>: lần chấm hội thoại cuối '+dataMoiTruoc(q.reviewed_at)+' — mục Khách tiềm năng QC ở Daily Task không có khách mới, báo App QC'});}catch(x){}
+  // 8. SO KHỚP KHÁCH TIỀM NĂNG QC ↔ APP cuối ngày (11/12/2026, scripts/so-qc-tiem-nang.js): còn thiếu sau khi job tự đưa vào / lỗi / quá 26 tiếng không chạy
+  try{const z=(await sbFetchAll('so_qc_tiem_nang','select=chay_luc,trang_thai,con_thieu,ds,ghi_chu&order=chay_luc.desc&limit=1'))[0];
+    if(!z||phut(z.chay_luc)>26*60)ra.push({to:1,nhan:'So khớp khách tiềm năng QC đứng',cau:'<b>So khớp khách tiềm năng QC ↔ app</b> (22h hằng đêm) chưa chạy '+(z?'từ '+dataMoiTruoc(z.chay_luc):'lượt nào')});
+    else if(z.trang_thai!=='ok')ra.push({to:1,nhan:z.trang_thai==='loi'?'So khớp QC lỗi':(z.con_thieu+' khách tiềm năng QC chưa vào app'),cau:'<b>'+(z.trang_thai==='loi'?'So khớp khách tiềm năng QC bị lỗi':z.con_thieu+' khách tiềm năng QC chưa vào app, job không tự đưa vào được')+'</b> (lượt '+dataMoiTruoc(z.chay_luc)+'): '
+      +e((z.ds||[]).filter(y=>y.xu_ly!=='sale').slice(0,5).map(y=>y.ten+' ('+y.kenh+') — '+y.ly_do).join('; ')||z.ghi_chu||'')});}catch(x){}
   // 6. SO KHỚP KIOT ↔ APP (10/11/2026): lượt gần nhất còn lệch / lỗi, hoặc quá 17 tiếng chưa có lượt nào (khung 7h + 22h VN)
   try{const r=await fetch(SUPABASE_URL+'/rest/v1/kiot_so_khop?select=chay_luc,trang_thai,so_lech,ghi_chu,ke_toan&trang_thai=neq.running&order=chay_luc.desc&limit=1&offset=0',{headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY}});
     const x=r.ok?(await r.json())[0]:null,xem=' <button onclick="event.stopPropagation();sbAdminGo(\'sokhop\')" style="border:1px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:6px;padding:1px 7px;font:700 11px inherit;cursor:pointer">Xem So khớp</button>';
-    if(x&&(x.trang_thai==='lech'||x.trang_thai==='loi'))ra.push({to:x.trang_thai==='loi'?1:0,nhan:'So khớp Kiot '+(x.trang_thai==='loi'?'lỗi':'lệch'),cau:'<b>So khớp Kiot ↔ App '+(x.trang_thai==='loi'?'bị lỗi':'còn lệch')+'</b> (lượt '+dataMoiTruoc(x.chay_luc)+'): '+e(String(x.ghi_chu||'').slice(0,160))+xem});
+    if(x&&(x.trang_thai==='lech'||x.trang_thai==='loi'))ra.push({to:1,nhan:'So khớp Kiot '+(x.trang_thai==='loi'?'lỗi':'lệch'),cau:'<b>So khớp Kiot ↔ App '+(x.trang_thai==='loi'?'bị lỗi':'còn lệch')+'</b> (lượt '+dataMoiTruoc(x.chay_luc)+'): '+e(String(x.ghi_chu||'').slice(0,160))+xem});
     else if(x&&phut(x.chay_luc)>17*60)ra.push({to:1,nhan:'So khớp Kiot đứng',cau:'<b>So khớp Kiot ↔ App</b> chưa chạy từ '+dataMoiTruoc(x.chay_luc)+' (khung 7h + 22h)'+xem});
-    const kt=x&&x.ke_toan;if(kt&&(kt.loi||kt.so_lech))ra.push({nhan:'Kế toán lệch Kiot',cau:'<b>App Kế toán '+(kt.loi?'— chưa đọc được dữ liệu':'lệch Kiot '+kt.so_lech+' mã')+'</b> (check chéo lượt '+dataMoiTruoc(x.chay_luc)+'): '
-      +e((kt.lech||[]).slice(0,4).map(y=>y.code+' '+y.kieu.split(' ·')[0]).join(', '))+((kt.lech||[]).length>4?'…':'')+' — chuyển lời Kế toán'+xem});
-    // SO DOANH THU 2 APP mỗi đêm (17/11/2026): chỉ lấy vài trường nhỏ của cột doanh_thu (cột đầy đủ nặng)
-    const r2=await fetch(SUPABASE_URL+'/rest/v1/kiot_so_khop?select=dt_luc:doanh_thu->>luc,dt_cu:doanh_thu->kt_cu,dt_ktluc:doanh_thu->>kt_luc,dt_tenla:doanh_thu->ten_la,dt_moi:doanh_thu->can_xem_moi&doanh_thu=not.is.null&order=chay_luc.desc&limit=1&offset=0',{headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY}});
-    const y=r2.ok?(await r2.json())[0]:null;
-    if(!y||phut(y.dt_luc)>30*60)ra.push({nhan:'So đơn 2 app chưa chạy',cau:'<b>So đơn app MKT ↔ Kế toán</b> chưa chạy '+(y?'từ '+dataMoiTruoc(y.dt_luc):'lượt nào')+' (đêm, khung 22h)'+xem});
-    else if(y.dt_cu)ra.push({nhan:'Kế toán chưa gửi số',cau:'<b>So đơn 2 app: Kế toán '+(y.dt_ktluc?'chưa gửi số mới (lần cuối '+dataMoiTruoc(y.dt_ktluc)+')':'chưa gửi số')+'</b> — chuyển lời Kế toán'+xem});
-    // đơn lệch CẦN XEM mới phát sinh so với lượt trước (đơn cũ đã báo thì không báo lại mỗi đêm)
-    if(y&&Number(y.dt_moi)>0)ra.push({nhan:'Đơn lệch Kế toán',cau:'<b>So đơn 2 app (kênh / Sale): '+Number(y.dt_moi)+' đơn lệch mới cần xem</b> (lượt '+dataMoiTruoc(y.dt_luc)+')'+xem});
-    if(y&&Array.isArray(y.dt_tenla)&&y.dt_tenla.length)ra.push({nhan:'Tên lạ bên Kế toán',cau:'<b>Tên nhân sự lạ bên Kế toán</b> (không ghép được với app MKT): '+e(y.dt_tenla.slice(0,4).map(z=>z.ten).join(', '))+(y.dt_tenla.length>4?'…':'')+xem});}catch(x){}
+    // BỎ cảnh báo Kế toán / so đơn 2 app (anh Hải 11/12/2026: "chỉ quan tâm lỗi không tự xử lý được dẫn tới thiếu data + hỏng token", "bỏ mấy lỗi chuông kia đi")
+  }catch(x){}
   const conNgay=Math.floor((new Date(PANCAKE_TOKEN_HET).getTime()-now)/864e5);
   if(conNgay<=7)ra.push({to:1,nhan:'Token Pancake '+(conNgay<0?'hết hạn':'sắp hết hạn'),cau:'<b>Token Pancake '+(conNgay<0?'ĐÃ HẾT HẠN':'còn '+conNgay+' ngày là hết hạn')+'</b> ('+dmy(PANCAKE_TOKEN_HET.slice(0,10))+') — copy khoá Pancake mới rồi nhờ Claude thay, hết hạn là mọi đồng bộ Pancake dừng'});
   // mục 4 + 5 phải dựng danh sách khách (~1,3 giây) -> chỉ tính lại mỗi 15 phút, khi có đơn mới về hoặc vừa chọn tay Lẻ / Sỉ (sửa lag 05/11/2026)

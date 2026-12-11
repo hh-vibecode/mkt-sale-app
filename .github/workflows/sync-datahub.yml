@@ -88,3 +88,12 @@ jobs:
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/tu-cham-qc.js
+      # SO KHỚP CUỐI NGÀY khách tiềm năng QC ↔ khách trên app (anh Hải 11/12/2026): 1 lần / ngày, lượt đầu sau 22h VN (job_moc 'so-qc-tiem-nang').
+      # Thiếu vì thẻ LEAD TIỀM NĂNG bị gỡ -> tự gắn lại (mỗi hội thoại 1 lần); còn thiếu / lỗi -> app hiện nút đỏ + popup. Lỗi không chặn sync.
+      - name: So khớp khách tiềm năng QC với app (cuối ngày)
+        if: steps.token.outputs.ok == 'true'
+        continue-on-error: true
+        env:
+          PANCAKE_SESSION_TOKEN: ${{ env.PANCAKE_KHOA || secrets.PANCAKE_SESSION_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/so-qc-tiem-nang.js
