@@ -2592,7 +2592,7 @@ async function dhLoadOrders(force){
   if(dhLoaded&&!force)return;
   // chỉ lấy cột thật sự dùng -- select=* kéo thêm address/ward/district/created_at... ~0,55 MB thừa
   const Q='select=id,system_id,shop_id,shop_name,brand,order_id,order_date,customer_status,customer_tags,customer_name,phone,province,district,ward,address,source,internal_note,staff_name,ad_id,order_status,conversation_id,page_id,last_chat_at&order=order_date.desc,system_id.desc';
-  const chuan=a=>{a.forEach(o=>{if(String(o.shop_id)==='1329071685'||o.brand==='Other')o.brand='CT';});return a;};
+  const chuan=a=>{a.forEach(o=>{if((String(o.shop_id)==='1329071685'||String(o.shop_id)==='1329078225')||o.brand==='Other')o.brand='CT';});return a;};
   return tai2Chung('dh',force,async()=>{
   const doi=tai2DoiMoi('dh');
   if(force||dhLoaded){const all=chuan(await sbFetchAll('datahub_orders',Q));if(_tai2.doi.dh!==doi)return;dhOrders=all;dhLoaded=true;return;}
@@ -2604,7 +2604,7 @@ async function dhLoadOrders(force){
   });
   // CHỈ CÓ 4 BRAND. Shop Hoàng Dương | Ming Ying là kênh TikTok của Chánh Tâm -> gom về CT.
   // Chuẩn hoá ngay lúc nạp để dữ liệu cũ (đang lưu brand 'Other') cũng đúng, không phải chờ crawl lại.
-  dhOrders.forEach(o=>{if(String(o.shop_id)==='1329071685'||o.brand==='Other')o.brand='CT';});
+  dhOrders.forEach(o=>{if((String(o.shop_id)==='1329071685'||String(o.shop_id)==='1329078225')||o.brand==='Other')o.brand='CT';});
   dhLoaded=true;
 }
 function dhFilteredOrders(){
@@ -8391,10 +8391,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='11/12 17:00';
+const APP_VERSION='14/12 08:52';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=640;
+const APP_BAN=641;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -9631,7 +9631,7 @@ function rptMktKhachAd(a){
 const RPT_SL_SHOP_CODE={
   1022031789:'CT',  1943057093:'CT2', 100965386:'CT3', 1021966905:'CT4',
   1943096391:'HT',  715061393:'HT2',  408077426:'HT3',
-  1943052948:'SD',  408040224:'TTV',  1329071685:'CTT',  // Hoàng Dương/Ming Ying = TikTok của Chánh Tâm
+  1943052948:'SD',  408040224:'TTV',  1329071685:'CTT',  1329078225:'CTM',  // Hoàng Dương/Ming Ying = TikTok (CTT) + Facebook (CTM, 14/12/2026) của Chánh Tâm
 };
 function rptSlShopCode(o){return RPT_SL_SHOP_CODE[o.shop_id]||((o.brand||'XX')+String(o.shop_id||'').slice(-4));}
 // Chuẩn hoá tên kênh -- thay cho bảng quy đổi tay "8.NGUONDL" của sheet cũ. Nguồn Pancake dạng
@@ -9642,7 +9642,7 @@ const RPT_SL_PLATFORMS=['Facebook','TikTok','Instagram','Zalo','Shopee','Lazada'
 // Vài shop nằm trong brand lớn nhưng là KÊNH RIÊNG, phải gọi đúng tên để đọc báo cáo không nhầm:
 // shop TikTok "Hoàng Dương | Ming Ying" thuộc brand Chánh Tâm, trước đây hiện chung "TikTok Chánh Tâm"
 // với shop "Đồ Thờ Nhập Khẩu Chánh Tâm" -> nhìn ra 2 dòng cùng tên.
-const RPT_SL_KENH_SHOP={'1329071685':'Hoàng Dương'};
+const RPT_SL_KENH_SHOP={'1329071685':'Hoàng Dương','1329078225':'Hoàng Dương'};
 function rptSlKenh(o){
   if(!o)return'';
   const s=o.source||'';

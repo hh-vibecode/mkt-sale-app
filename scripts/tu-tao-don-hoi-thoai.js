@@ -33,9 +33,10 @@ const PAGE_SHOP = {
   '105133802417722': 1943096391,    // Siêu Thị Phật Giáo Hiền Thuỷ
   '107792638827892': 715061393,     // Hiền Thủy - Siêu Thị Đồ Thờ
   '100667699549693': 408040224,     // Nến Bơ - Tự Tại Viên
+  '1212423508625663': 1329078225,   // Hoàng Dương / Ming Ying (Facebook, brand CT — anh chốt 14/12/2026)
 };
 // 100965386 + 1021966905 (CT3, CT4) bỏ 29/11/2026: Pancake báo cửa hàng không tồn tại
-const SHOPS = [1022031789, 1943057093, 1943096391, 715061393, 408077426, SHIDAI, 408040224, 1329071685];
+const SHOPS = [1022031789, 1943057093, 1943096391, 715061393, 408077426, SHIDAI, 408040224, 1329071685, 1329078225];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const l9 = s => { const d = String(s || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };

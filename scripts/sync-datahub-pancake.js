@@ -46,6 +46,7 @@ const SHOPS = [
   { id: 1943052948, brand: 'Shidai' }, // Thời Đại - Tổng Kho Sỉ Đồ Thờ Miền Bắc (chính)
   { id: 408040224, brand: 'TTV' },   // Nến Bơ - Tự Tại Viên (chính)
   { id: 1329071685, brand: 'CT' },   // Hoàng Dương | Ming Ying -- kênh TikTok của Chánh Tâm, đơn tính cho CT
+  { id: 1329078225, brand: 'CT' },   // Hoàng Dương / Ming Ying -- page Facebook 1212423508625663 (QC chạy từ ~12/12/2026), anh chốt 14/12: tính CT
 ];
 
 async function fetchShopOrders(shopId) {

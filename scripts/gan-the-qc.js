@@ -34,8 +34,8 @@ const GIOI_HAN = Number(process.env.GIOI_HAN || 0) || Infinity;
 const TU_NGAY = '2026-11-01';
 const THE_NHOM = { tiem_nang: 'LEAD TIỀM NĂNG', dat: 'LEAD ĐẠT' };
 // page Facebook -> shop POS (giống scripts/tu-tao-don-hoi-thoai.js)
-const PAGE_SHOP = { '506247572578559': 1943052948, '107224335550589': 1022031789, '105133802417722': 1943096391, '107792638827892': 715061393, '100667699549693': 408040224 };
-const SHOP_CODE = { 1022031789: 'CT', 1943057093: 'CT2', 100965386: 'CT3', 1021966905: 'CT4', 1943096391: 'HT', 715061393: 'HT2', 408077426: 'HT3', 1943052948: 'SD', 408040224: 'TTV', 1329071685: 'CTT' };
+const PAGE_SHOP = { '506247572578559': 1943052948, '107224335550589': 1022031789, '105133802417722': 1943096391, '107792638827892': 715061393, '100667699549693': 408040224, '1212423508625663': 1329078225 /* Ming Ying FB, CT — 14/12/2026 */ };
+const SHOP_CODE = { 1022031789: 'CT', 1943057093: 'CT2', 100965386: 'CT3', 1021966905: 'CT4', 1943096391: 'HT', 715061393: 'HT2', 408077426: 'HT3', 1943052948: 'SD', 408040224: 'TTV', 1329071685: 'CTT', 1329078225: 'CTM' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const an = s => String(s || '').split(TOKEN || '\u0000').join('***');
 const pos = p => `https://pos.pages.fm/api/v1/${p}${p.includes('?') ? '&' : '?'}access_token=${TOKEN}`;
