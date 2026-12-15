@@ -129,6 +129,26 @@ async function upsertRows(table, rows, conflict) {
   }
 }
 
+// Kiot XOÁ khách rồi CẤP LẠI mã cho khách mới (15/12/2026: KH007936 KB Tâm An HP bị xoá -> mã thành KL Đức Anh Vũ, id khác)
+// -> dòng cũ cùng mã khác id chặn upsert (unique code) và làm job tự tạo gắn đơn khách mới cho khách cũ.
+// Mã trên Kiot là duy nhất: khách nào vừa tải về mang mã X thì dòng CSDL mang mã X mà khác id là khách đã bị xoá -> bỏ, in ra log.
+async function boKhachCuMaTaiCap(custRows) {
+  const h = { apikey: SERVICE_ROLE_KEY, Authorization: 'Bearer ' + SERVICE_ROLE_KEY };
+  const idTheoMa = {}; custRows.forEach(c => { idTheoMa[c.code] = String(c.id); });
+  const ma = Object.keys(idTheoMa);
+  for (let i = 0; i < ma.length; i += 100) {
+    const ds = ma.slice(i, i + 100).map(c => '"' + String(c).replace(/"/g, '') + '"').join(',');
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/kiot_customers?select=id,code,name&code=in.(${encodeURIComponent(ds)})&limit=1000&offset=0`, { headers: h });
+    if (!res.ok) throw new Error('Đọc khách theo mã lỗi ' + res.status);
+    const cu = (await res.json()).filter(r => String(r.id) !== idTheoMa[r.code]);
+    for (const r of cu) {
+      console.log(`Kiot cấp lại mã ${r.code}: bỏ khách cũ "${r.name}" (id ${r.id}, đã xoá trên Kiot) -> khách mới id ${idTheoMa[r.code]}`);
+      const d = await fetch(`${SUPABASE_URL}/rest/v1/kiot_customers?id=eq.${r.id}`, { method: 'DELETE', headers: { ...h, Prefer: 'return=minimal' } });
+      if (!d.ok) throw new Error('Xoá khách cũ ' + r.code + ' lỗi ' + d.status);
+    }
+  }
+}
+
 // KiotViet trả giờ VN không kèm múi giờ ("2026-09-15T15:11:24.97") -- gắn +07:00 để Postgres không hiểu nhầm là UTC.
 const vnTime = s => (s ? (/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : s + '+07:00') : null);
 
@@ -231,6 +251,7 @@ if (require.main === module) (async () => {
     rows.forEach(r => { r.customer_phone = r.customer_code ? (phoneByCode[r.customer_code] || null) : null; });
     if (rows.length) await upsertRows('kiot_invoices', rows, 'id');
     const custRows = customers.map(mapCustomer).filter(c => c.code);
+    if (custRows.length) await boKhachCuMaTaiCap(custRows);
     if (custRows.length) await upsertRows('kiot_customers', custRows, 'id');
     const le = custRows.filter(c => (c.customer_group || '').trim().toLowerCase() === 'khách lẻ').length;
     console.log(`XONG. Hoá đơn: API trả ${invoices.length}, upsert ${rows.length} (từ ${MIN_PURCHASE_DATE}), ${rows.filter(r => r.customer_phone).length} có SĐT.`);
