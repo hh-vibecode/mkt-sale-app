@@ -12,7 +12,7 @@
 //     - Có đơn Pancake: đọc thẻ khách POS THẬT trên Pancake (đọc ngay trước khi ghi — PUT ghi đè cả bộ, bài học 30/9):
 //         · đã có thẻ TIỀM NĂNG mà app chưa thấy -> chỉ đồng bộ datahub_orders.customer_tags (tự sửa).
 //         · không có thẻ trạng thái nào (chỉ KH SỈ / KH LẺ hoặc trống) -> GẮN LẠI LEAD TIỀM NĂNG (tự sửa), MỖI HỘI THOẠI TỐI ĐA 1 LẦN
-//           (nhật ký pancake_gan_the_qc ket 'gan_lai'); bị gỡ lần nữa thì KHÔNG gắn lại, báo "Sale / Pancake gỡ thẻ 2 lần" (tránh giằng co).
+//           (nhật ký pancake_gan_the_qc ket 'gan_lai'); bị gỡ lần nữa thì KHÔNG gắn lại, coi là Sale quyết — chỉ ghi, không nút đỏ (21/12).
 //         · Sale đã đặt thẻ trạng thái khác (CHỐT ĐƠN / LEAD KO ĐẠT / LEAD ĐẠT…) -> tôn trọng Sale, báo để anh biết.
 //     - Không có đơn Pancake quá 1 ngày -> báo (gan-the-qc lẽ ra đã tạo).
 //  4. Ghi 1 dòng so_qc_tiem_nang (app đọc: còn thiếu / lỗi / quá 26 tiếng không chạy = nút đỏ + popup). job_moc 'so-qc-tiem-nang'.
@@ -104,7 +104,9 @@ const coTrangThai = tags => tags.map(x => String(x).toUpperCase().trim()).find(x
         headers: { ...HSB, Prefer: 'return=minimal' }, body: JSON.stringify({ customer_tags: the.join(', ') }) }).catch(() => null);
       if (tt && /TIỀM NĂNG/.test(tt)) { dem.tu_sua++; await dongBo(cu); console.log('  đồng bộ thẻ', dong.ten, cu.join(', ')); continue; }
       if (tt) { ds.push({ ...dong, ly_do: 'Sale đã đặt thẻ "' + tt + '" trên Pancake (QC vẫn xếp tiềm năng) — giữ theo Sale', xu_ly: 'sale' }); continue; }
-      if (daGanLai.has(c)) { ds.push({ ...dong, ly_do: 'thẻ LEAD TIỀM NĂNG bị gỡ lần 2 trên Pancake (đã gắn lại 1 lần) — không gắn nữa, hỏi Sale', xu_ly: 'báo' }); continue; }
+      // gỡ lần 2 sau khi job đã gắn lại = người trên Pancake CỐ Ý gỡ (anh Hải 21/12/2026 "clear lỗi này": Hoan Thu, Việt Quang page Thời Đại bị gỡ
+      // 18/12 14:57 VN, lúc đó không job nào chạy) -> coi là Sale quyết như ca Sale đặt thẻ khác: ghi lại, KHÔNG nút đỏ, không gắn nữa
+      if (daGanLai.has(c)) { ds.push({ ...dong, ly_do: 'thẻ LEAD TIỀM NĂNG bị gỡ lần 2 trên Pancake (job đã gắn lại 1 lần) — coi là Sale quyết, không gắn nữa', xu_ly: 'sale' }); continue; }
       const moi = [...cu, THE];
       console.log(`  ${XEM ? 'SẼ gắn lại' : 'gắn lại'} ${THE}`, dong.ten, '·', dong.kenh, '· thẻ cũ:', cu.join(', ') || '(trống)');
       if (XEM) { dem.tu_sua++; continue; }
