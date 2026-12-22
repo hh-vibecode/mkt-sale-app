@@ -1,3 +1,4 @@
+-- !! 22/12/2026: LỊCH + HÀM CHÉP ĐÃ THAY bằng supabase-schema-cv-phan-hoi-gio.sql (1 giờ / lần theo đoạn ngày). File này chỉ còn dùng để dựng bảng + quyền.
 -- BẢN CHỤP PHẢN HỒI KHÁCH CHO BÁO CÁO CÔNG VIỆC (18/11/2026, anh Hải: "chuyển filter mất rất nhiều thời gian"). Monsieur Claude.
 -- View qc_phan_hoi_ngay (app QC sở hữu, KHÔNG sửa) mỗi lần hỏi phải tách + regex lại toàn bộ full_thread từ 1/10: 1 ngày ~3 giây, 3 ngày ~4,3 giây,
 -- cả tháng QUÁ statement timeout (bị huỷ) -> app chờ rồi rơi về view cũ -> chọn "Tháng này" rất lâu và cột Phản hồi KH trống.
@@ -23,7 +24,4 @@ begin
 end $$;
 revoke all on function cv_lam_moi_phan_hoi() from public, anon, authenticated;
 
--- 6h–23h VN = 23h–16h UTC
-select cron.unschedule('cv-phan-hoi-10p') where exists (select 1 from cron.job where jobname = 'cv-phan-hoi-10p');
-select cron.schedule('cv-phan-hoi-10p', '*/10 0-16,23 * * *', 'select cv_lam_moi_phan_hoi()');
-select cv_lam_moi_phan_hoi();
+-- Lịch 10 phút / lần đã bỏ 22/12/2026 (nặng máy chủ chung) -- xem supabase-schema-cv-phan-hoi-gio.sql

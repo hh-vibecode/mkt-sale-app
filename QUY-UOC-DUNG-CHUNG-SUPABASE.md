@@ -24,9 +24,9 @@ Soạn 29/9/2026 bởi Monsieur Claude.
   `kiot_invoices`, `kiot_customers`, `kiot_don_giu_tinh`, `mkt_spend`, `danh_muc`, `sale_nhan_su`, `pancake_tu_tao_don`, `pancake_gan_the_qc` (+ cột `gan_lai_luc` 11/12), `so_qc_tiem_nang` (11/12, so khớp khách tiềm năng QC cuối ngày), `job_moc`,
   `activity_log`, `sync_log`, `datahub_sync_log`, `backup_snapshots`, `kiot_hang` (danh mục hàng + nhóm cha, 30/10/2026), `zalo_noi_kh` (nối khách Zalo ↔ khách app do Sale gắn ở Báo cáo công việc, 13/11/2026; app QC đọc được để điền ma_kh),
   `kiot_so_khop` (nhật ký so khớp Kiot ↔ app 2 lần / ngày, 10/11/2026; từ 17/11 chỉ người đăng nhập đọc, cột `doanh_thu` = kết quả so doanh thu 2 app).
-  **`cv_phan_hoi_ngay` + hàm `cv_lam_moi_phan_hoi()` + pg_cron `cv-phan-hoi-10p` (18/11/2026)** — bản chụp CHỈ ĐỌC của view QC `qc_phan_hoi_ngay` cho
-  Báo cáo công việc (view QC hỏi cả tháng bị quá giờ). Chép lại 10 phút / lần 6h–23h VN; chỉ người đăng nhập đọc. KHÔNG sửa gì bên QC; QC đổi cột view
-  thì sửa hàm này (supabase-schema-cv-phan-hoi.sql).
+  **`cv_phan_hoi_ngay` + hàm `cv_chep_phan_hoi()`, `cv_go_miss_cu()` + pg_cron `cv-phan-hoi-gio` / `-dem-1` / `-dem-2` / `-cu` (18/11/2026, đổi nhịp 22/12/2026)** — bản chụp CHỈ ĐỌC của view QC `qc_phan_hoi_ngay` cho
+  Báo cáo công việc (view QC hỏi cả tháng bị quá giờ). Chép hôm nay + hôm qua mỗi giờ phút 42 (6h–23h VN), 35 ngày mỗi đêm, phần cũ hơn đêm Chủ nhật; chỉ người đăng nhập đọc. KHÔNG sửa gì bên QC; QC đổi cột view
+  thì sửa hàm này (supabase-schema-cv-phan-hoi-gio.sql).
   **`so_dt_2app` + `so_dt_2app_tin` (17/11/2026) — bảng TRAO ĐỔI app MKT ↔ app Kế toán:** MKT giữ cấu trúc; mỗi app CHỈ ghi dòng `ben` của mình
   (`mkt` / `kt`): danh sách đơn tính doanh thu theo tháng + hộp thư. Chỉ service_role (RLS bật, không policy). Schema: `supabase-schema-so-doanh-thu-2app.sql`. **Cột `kiot_da_xoa` trên `kiot_orders` / `kiot_invoices` (10/11/2026): mã đã bị xoá trên Kiot -- dòng GIỮ LẠI, app nào đọc 2 bảng này nên lọc `kiot_da_xoa is null`.**
   **`mkt_ads_chot_thang` + `ads_2app_tin` (07/12/2026) — chi phí quảng cáo CHỐT THÁNG MKT -> Kế toán:** MKT ghi số chốt (xoá + ghi trọn tháng, cột thang / thuong_hieu / tai_khoan_qc / ten_tai_khoan / nen_tang / chi_truoc_vat / vat / tong / trang_thai / ghi_chu / chot_luc); `ads_2app_tin` là hộp thư 2 bên, mỗi bên chỉ THÊM dòng `ben` của mình. Chỉ service_role / hàm security definer (RLS bật, không policy). Schema: `supabase-schema-ads-chot-thang.sql`.
