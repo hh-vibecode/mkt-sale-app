@@ -102,6 +102,7 @@ async function fetchCustomers(token, since) {
   }
   return all;
 }
+const chu = v => { const t = String(v == null ? '' : v).trim(); return t || null; };
 function mapCustomer(c) {
   return {
     id: c.id, code: c.code, name: c.name || null,
@@ -112,6 +113,10 @@ function mapCustomer(c) {
     location_name: c.locationName || null, ward_name: c.wardName || null, address: c.address || null,   // address: suy Tỉnh/TP (29/9/2026)
     total_revenue: c.totalRevenue ?? null, total_invoiced: c.totalInvoiced ?? null, debt: c.debt ?? null,
     kiot_created_date: vnTime(c.createdDate), kiot_modified_date: vnTime(c.modifiedDate),
+    // MỌI THÔNG TIN KHÁCH TRÊN KIOT (23/12/2026, supabase-schema-khach-kiot-day-du.sql). KHÔNG lấy số CCCD + tài khoản ngân hàng (nhạy cảm).
+    email: chu(c.email), gioi_tinh: c.gender === true ? 'Nam' : c.gender === false ? 'Nữ' : null, ngay_sinh: c.birthDate ? String(c.birthDate).slice(0, 10) : null,
+    sdt_phu: chu(c.subNumber), cong_ty: chu(c.organization) || chu(c.legalName), ma_so_thue: chu(c.taxCode), ghi_chu: chu(c.comments), diem: c.rewardPoint ?? null,
+    hd_ten: chu(c.nameEInvoice), hd_dia_chi: chu(c.addressEInvoice), hd_email: chu(c.emailEInvoice), hd_sdt: chu(c.contactNumberEInvoice),
   };
 }
 const { khuTrung } = require('./lib/khu-trung.js');   // bỏ dòng trùng khoá trước khi upsert

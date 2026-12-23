@@ -2773,7 +2773,7 @@ async function kiotLoadInvoices(force){
 // 317 khách đang để TRỐNG nhóm -- trước đây bị loại khỏi cả hai báo cáo, giờ xét theo chi nhánh đơn.
 // Cuối cùng mới đoán theo tiền tố tên (KB/NPP/CTV = sỉ, KL = lẻ) cho khách chưa có đơn nào.
 const KIOT_CN_SI=/tổng kho|tong kho|shidai|sỉ/i;
-const KIOT_NHOM_SI=/buôn|buon|npp|ctv|phân phối|phan phoi|thị trường|thi truong|đại lý|dai ly/i;
+const KIOT_NHOM_SI=/buôn|buon|npp|ctv|phân phối|phan phoi|thị trường|thi truong|đại lý|đại lí|dai ly|dai li/i;
 const KIOT_NHOM_LE=/khách lẻ|khach le/i;
 const KIOT_TEN_SI=/^s*(kb|npp|ctv|đl|dl)/i;
 function kiotChiNhanhKhach(){
@@ -2851,6 +2851,15 @@ async function kiotLoadItems(code){
     kiotOrders.forEach(o=>{if(o.customer_code===code&&m[o.code])o.items=m[o.code];});
     window._kiotOrdByCode=null;if(typeof rptSlXoaCache==='function')rptSlXoaCache();
   }catch(e){_kiotItemsDaTai[code]=false;}
+}
+// THÔNG TIN KHÁCH TRÊN KIOT (23/12/2026): mọi trường Kiot có của khách (email, công ty, MST, ghi chú...) nằm ở kiot_customers, chỉ tải khi
+// mở hồ sơ 1 khách hoặc mở bảng Khách Kiot -> lượt tải đầu của app không nặng thêm.
+const _kiotKhachFull={};
+async function kiotLoadKhach(code){
+  if(!code)return null;
+  if(!_kiotKhachFull[code])_kiotKhachFull[code]=sbFetchAll('kiot_customers','select=*&code=eq.'+encodeURIComponent(code)).then(a=>a[0]||null)
+    .catch(e=>{delete _kiotKhachFull[code];throw e;});
+  return _kiotKhachFull[code];
 }
 function kiotOrdByCode(moc){
   const m0=moc===undefined?kiotMocNgay():moc;
@@ -4129,6 +4138,7 @@ const RPT_MIEN={
   'Miền Trung':['Thanh Hóa','Nghệ An','Hà Tĩnh','Quảng Trị','Huế','Đà Nẵng','Quảng Ngãi','Gia Lai','Khánh Hòa','Đắk Lắk','Lâm Đồng'],
   'Miền Nam':['TP.HCM','Đồng Nai','Tây Ninh','Cần Thơ','Vĩnh Long','Đồng Tháp','An Giang','Cà Mau'],
 };
+const RPT_MIEN_DS=['Miền Bắc','Miền Trung','Miền Nam','Chưa rõ'];
 function rptMienCua(tinh){const t=String(tinh||'').trim();for(const m in RPT_MIEN)if(RPT_MIEN[m].includes(t))return m;return 'Chưa rõ';}
 // Bản đồ VN tô 3 miền + % khách từng miền -- cùng kiểu, cùng file vietnam-map.svg với dashboard cũ (Dashboard-Meta).
 // Trả về khung trước, hình vẽ nạp ngay sau khi trang dựng xong (rptVnMapVe).
@@ -7285,6 +7295,10 @@ async function rptSlChuyenLoai(r,ten,dichEp){   // dichEp: ép loại đích (m�
   if(typeof _dhTheoSdt!=='undefined')_dhTheoSdt=null;
   // 2) Data nhập tay
   const ids=new Set(rptSlIdsCua(r));
+  // GHI LỰA CHỌN TAY (23/12/2026): loai_sua thắng thẻ Pancake và nhóm khách Kiot, job tu-tao-nhap-tay không tự đổi ngược lại
+  for(const id of ids){if(String((rptSlManual[id]||{}).loai_sua||'')===dich)continue;
+    try{await rptSlSaveManual(id,{loai_sua:dich});}catch(e){kq.loi.push('Ghi loại khách '+id+': '+e.message);}}
+  window._dhLoaiSuaVer=(window._dhLoaiSuaVer||0)+1;
   const dm=(dhManual||[]).filter(m=>ids.has(dhManualLeadId(m))&&(m.sale_type||'Lẻ')!==dich);
   if(dm.length){
     try{
@@ -7552,9 +7566,9 @@ function rptSlThanhHangLoat(){
     +'<span style="display:inline-flex;gap:6px;align-items:center"><select id="hlPhanLoai" style="'+ip+'"><option value="">Đổi Phân loại KH…</option>'
       +rptSlPhanLoaiDs().filter(x=>x!=='Đã ra đơn').map(x=>'<option>'+e(x)+'</option>').join('')+'</select>'
       +'<button onclick="rptSlHangLoat(\'pl\',this)" class="refresh-btn" style="margin:0;padding:5px 12px;font-size:11.5px">Áp dụng</button></span>'
-    +(rptSlType()==='Sỉ'?'<span style="display:inline-flex;gap:6px;align-items:center"><select id="hlNhomKH" style="'+ip+'"><option value="__">Đổi Nhóm KH…</option><option value="">— để trống —</option>'
-      +RPT_SI_CHON.si_nhom_kh.map(x=>'<option>'+e(x)+'</option>').join('')+'</select>'
-      +'<button onclick="rptSlHangLoat(\'nhomkh\',this)" class="refresh-btn" style="margin:0;padding:5px 12px;font-size:11.5px">Áp dụng</button></span>':'')   // 09/12/2026
+    +'<span style="display:inline-flex;gap:6px;align-items:center"><select id="hlNhomKH" style="'+ip+'"><option value="__">Đổi Nhóm KH…</option>'+(rptSlType()==='Sỉ'?'<option value="">— để trống —</option>':'')
+      +rptNhomDs().map(x=>'<option>'+e(x)+'</option>').join('')+'</select>'
+      +'<button onclick="rptSlHangLoat(\'nhomkh\',this)" class="refresh-btn" style="margin:0;padding:5px 12px;font-size:11.5px">Áp dụng</button></span>'   // 09/12/2026, cả Lẻ 23/12/2026
     +(dashSuaSale()?'<span style="display:inline-flex;gap:6px;align-items:center"><select id="hlSale" style="'+ip+'"><option value="__">Đổi Sale phụ trách…</option><option value="">— để trống —</option>'
       +rptSlSaleOptsHtml('')+'</select>'
       +'<button onclick="rptSlHangLoat(\'sale\',this)" class="refresh-btn" style="margin:0;padding:5px 12px;font-size:11.5px">Áp dụng</button></span>':'')
@@ -7594,7 +7608,9 @@ async function rptSlHangLoat(loai,el){
       if(bo.length){if(bo.length===ids.length)return alert('Các khách đã chọn đều đã chốt đơn — chỉ Admin đổi được Phân loại.');
         if(!confirm(bo.length+' khách đã chốt đơn sẽ được BỎ QUA (chỉ Admin đổi được). Tiếp tục với '+(ids.length-bo.length)+' khách còn lại?'))return;
         bo.forEach(id=>ids.splice(ids.indexOf(id),1));}}}
-  else if(loai==='nhomkh'){v=(document.getElementById('hlNhomKH')||{}).value;if(v==='__'||v===undefined)return alert('Chọn Nhóm KH');cot='si_nhom_kh';nhan='Nhóm khách hàng';}
+  else if(loai==='nhomkh'){v=(document.getElementById('hlNhomKH')||{}).value;if(v==='__'||v===undefined)return alert('Chọn Nhóm KH');cot='si_nhom_kh';nhan='Nhóm khách hàng';
+    // nhóm của đội kia -> chuyển khách Lẻ <-> Sỉ (23/12/2026)
+    if(rptNhomLoai(v)!==rptSlType()||rptSlType()==='Lẻ')return rptSlDoiNhomKh(rptSlBuildMaster().filter(r=>ids.includes(r.leadId)),v,el);}
   else{if(!dashSuaSale())return;v=(document.getElementById('hlSale')||{}).value;if(v==='__'||v===undefined)return alert('Chọn Sale phụ trách');cot='si_sale';nhan='Sale phụ trách';}
   // Sale ĐỘI KIA -> hỏi chuyển khách 1 lần cho cả lô (07/10/2026)
   const chuyen=cot==='si_sale'&&rptSlCanChuyen(v);
@@ -7865,7 +7881,14 @@ function rptSlParseMoney(raw){
 // Ô CHỌN của hồ sơ Sỉ -- đúng danh sách trong tab Dropdown List của sheet Sale Sỉ (anh Hải 24/9/2026).
 // Nhóm khách hàng: 3 giá trị dropdown bên sheet Sale Sỉ (anh Hải 25/9/2026).
 const RPT_SI_CHON={si_mo_hinh:['Hộ Kinh Doanh','Công Ty'],si_tai_chinh:['Thanh toán đúng hạn','Công nợ xấu'],
-  si_nhom_kh:['Khách buôn','Đại Lí','Đại Lí Chiến Lược','CTV','NPP']};   // + CTV, NPP (Jaycie đề nghị, 09/12/2026)
+  si_nhom_kh:['Đại Lí / Khách Buôn','Đại Lí Chiến Lược','Cộng Tác Viên','Nhà Phân Phối']};   // 23/12/2026: gộp Khách buôn + Đại Lí, CTV / NPP viết đủ chữ
+// NHÓM KHÁCH HÀNG LẺ + SỈ (anh Hải 23/12/2026, chị quản lý đề nghị): ô chọn ở cả 2 báo cáo. "Khách lẻ" = khách của báo cáo Lẻ; các nhóm còn lại
+// (danh mục si_nhom_kh) = khách Sỉ. Chọn nhóm của bên kia là khách CHUYỂN HẲN sang báo cáo bên kia (rptSlDoiNhomKh) -> 1 khách chỉ nằm 1 bên.
+const RPT_NHOM_LE='Khách lẻ';
+const RPT_NHOM_CU={'khách buôn':'Đại Lí / Khách Buôn','đại lí':'Đại Lí / Khách Buôn','đại lý':'Đại Lí / Khách Buôn','ctv':'Cộng Tác Viên','npp':'Nhà Phân Phối'};   // tên cũ (sheet Sỉ, máy chưa F5) -> tên mới
+function rptNhomChuan(v){const t=String(v||'').trim();return RPT_NHOM_CU[t.toLowerCase()]||t;}
+function rptNhomDs(){return rptSlType()==='Sỉ'?RPT_SI_CHON.si_nhom_kh.concat([RPT_NHOM_LE]):[RPT_NHOM_LE].concat(RPT_SI_CHON.si_nhom_kh);}
+function rptNhomLoai(v){return !v?rptSlType():v===RPT_NHOM_LE?'Lẻ':'Sỉ';}
 // SẢN PHẨM QUAN TÂM (anh Hải 28/9/2026) -- job scripts/phan-loai-sp-quan-tam.js tự điền, Sale sửa tay được.
 const RPT_SI_SPQT_DS=['Đồ thờ','Nến','Hỗn hợp'];
 RPT_SI_CHON.mohinh=RPT_SI_CHON.si_mo_hinh;RPT_SI_CHON.taichinh=RPT_SI_CHON.si_tai_chinh;RPT_SI_CHON.nhom=RPT_SI_CHON.si_nhom_kh;
@@ -7905,7 +7928,9 @@ function rptSiThemKhachForm(){
   const T=rptSlType();
   const sale=saleNhanSuDS().filter(x=>x.dang_lam!==false&&x.ten!==RPT_SL_BOT_SI).map(x=>x.ten);   // gộp 2 đội (05/10/2026)
   // Lẻ (02/10/2026): bỏ các ô hồ sơ cửa hàng, chỉ giữ Tên / SĐT / Mã KH / Địa chỉ
-  const o=RPT_SI_THEM.filter(([k])=>T==='Sỉ'||['ten','sdt','ma','diachi'].includes(k)).map(([k,nhan])=>'<div>'+lb((T==='Sỉ'||k!=='ten'?nhan:'Họ tên khách')+dmBut({mohinh:'si_mo_hinh',taichinh:'si_tai_chinh',nhom:'si_nhom_kh'}[k]||''),RPT_SI_THEM_BB.includes('siT_'+k))+rptSiO('siT_'+k,k,'',ip)+'</div>').join('');
+  const oNhom=(()=>{const mac=T==='Lẻ'?RPT_NHOM_LE:'';return '<select id="siT_nhom" style="'+ip+';cursor:pointer">'+(T==='Sỉ'?'<option value="">—</option>':'')
+    +rptNhomDs().map(x=>'<option value="'+e(x)+'"'+(x===mac?' selected':'')+'>'+e(x)+'</option>').join('')+'</select>';})();
+  const o=RPT_SI_THEM.filter(([k])=>T==='Sỉ'||['ten','sdt','ma','diachi','nhom'].includes(k)).map(([k,nhan])=>'<div>'+lb((T==='Sỉ'||k!=='ten'?nhan:'Họ tên khách')+dmBut({mohinh:'si_mo_hinh',taichinh:'si_tai_chinh',nhom:'si_nhom_kh'}[k]||''),RPT_SI_THEM_BB.includes('siT_'+k))+(k==='nhom'?oNhom:rptSiO('siT_'+k,k,'',ip))+'</div>').join('');
   let m=document.getElementById('qcModal');if(!m){m=document.createElement('div');m.id='qcModal';document.body.appendChild(m);}
   m.innerHTML='<div style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)qcCloseModal()">'
    +'<div style="background:var(--surface);border-radius:16px;max-width:820px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)">'
@@ -7954,7 +7979,7 @@ async function rptSiThemKhach_(){
   try{
     if(msg)msg.textContent='Đang lưu…';
     const kenh=g('siT_kenh');
-    const T=rptSlType();
+    const nhom=g('siT_nhom'),T=rptNhomLoai(nhom);   // nhóm quyết định khách vào báo cáo Lẻ hay Sỉ (23/12/2026)
     const ins=await sbInsert('datahub_manual',{created_date:g('siT_ngay')||todayISO(),sale_type:T,
       nguon:g('siT_nguon')||'Offline',kenh:kenh||null,brand:dhManualBrand(kenh,T),
       customer_name:ten,phone:g('siT_sdt')||null,staff_name:g('siT_sale')||null,
@@ -7964,7 +7989,7 @@ async function rptSiThemKhach_(){
     const leadId='M-'+String(ins.id).padStart(4,'0');
     const hoSo={si_nguoi_dai_dien:g('siT_nguoi')||null,si_sdt:g('siT_sdt')||null,
       si_dia_chi:g('siT_diachi')||null,si_mo_hinh:g('siT_mohinh')||null,si_dien_tich:g('siT_dientich')||null,
-      si_tai_chinh:g('siT_taichinh')||null,si_nhom_kh:g('siT_nhom')||null,si_giay_phep:g('siT_gpkd')||null,
+      si_tai_chinh:g('siT_taichinh')||null,si_nhom_kh:nhom&&nhom!==RPT_NHOM_LE?nhom:null,si_giay_phep:g('siT_gpkd')||null,
       si_fanpage:g('siT_fanpage')||null,si_phan_loai:g('siT_phanloai')||null,
       si_sale:g('siT_sale')||null};
     try{await rptSlSaveManual(leadId,hoSo);}catch(e){console.warn('[Master Sỉ] chưa lưu được hồ sơ:',e.message);}
@@ -7972,6 +7997,7 @@ async function rptSiThemKhach_(){
     await dhLoadManual(true);
     window._kiotOrdByCode=null;rptSlXoaCache();
     qcCloseModal();rptSlRender();
+    if(T!==rptSlType())alert('Đã thêm khách "'+ten+'" vào Master Sale '+T+' (nhóm '+nhom+').');
   }catch(e){if(msg)msg.innerHTML='<span style="color:var(--red)">Chưa lưu được: '+e.message+'</span>';}
 }
 // NÚT "SỬA" Ở MASTER SỈ (anh Hải 25/9/2026): mở đúng popup hồ sơ khách, mỗi ô Sale sửa được có
@@ -8026,7 +8052,8 @@ function rptSiOSua(r){
   o.si_mo_hinh={kieu:'chon',ds:RPT_SI_CHON.si_mo_hinh,gt:r.siMoHinh||'',noi:'mn',cot:'si_mo_hinh'};
   o.si_dien_tich={kieu:'text',gt:r.siDienTich||'',noi:'mn',cot:'si_dien_tich'};
   o.si_tai_chinh={kieu:'chon',ds:RPT_SI_CHON.si_tai_chinh,gt:r.siTaiChinh||'',noi:'mn',cot:'si_tai_chinh'};
-  o.si_nhom_kh={kieu:'chon',ds:RPT_SI_CHON.si_nhom_kh,gt:r.siNhomKH||'',noi:'mn',cot:'si_nhom_kh'};
+  if(!r.vangLai)o.si_nhom_kh={kieu:'chon',ds:rptNhomDs(),gt:rptSiNhomKH(r),noi:'nhom'};
+  if(r.tenKiot)delete o.ten;   // tên lấy theo Kiot (23/12/2026): sửa trên Kiot là app tự cập nhật
   o.si_sp_quan_tam={kieu:'chon',ds:RPT_SI_SPQT_DS,gt:r.siSpQT||'',noi:'mn',cot:'si_sp_quan_tam',rong:'— (để app tự phân loại)'};
   o.si_giay_phep={kieu:'text',gt:r.siGiayPhep||'',noi:'mn',cot:'si_giay_phep'};
   o.si_fanpage={kieu:'text',gt:r.siFanpage||'',noi:'mn',cot:'si_fanpage'};
@@ -8065,6 +8092,8 @@ function rptLeOSua(r){
   // nay ghi ở tab Lịch sử chăm sóc (nhiều lượt) như Sỉ.
   if(!rptSlKhoaChot(r))o.si_phan_loai={kieu:'chon',ds:rptSlPhanLoaiDs(),gt:r.siPhanLoai||'',noi:'pl'};   // khoá chốt với Sale (07/10/2026)
   if(!r.isChot)o.tiem_nang={kieu:'tien',gt:r.potential?num(r.potential):'',noi:'mn',cot:'potential_value'};
+  if(!r.vangLai)o.si_nhom_kh={kieu:'chon',ds:rptNhomDs(),gt:rptSiNhomKH(r),noi:'nhom'};
+  if(r.tenKiot)delete o.ten;   // tên lấy theo Kiot (23/12/2026)
   return o;
 }
 function rptSlOSua(r){return rptSlType()==='Sỉ'?rptSiOSua(r):rptLeOSua(r);}
@@ -8098,10 +8127,12 @@ async function rptSiLuuTatCa(){
     const v=String(el.value||'').trim();if(v!==String(ds[k].gt||'').trim())doi[k]=v;});
   if(!Object.keys(doi).length)return rptSiHuyO();                  // không đổi gì
   // 1) kiểm lỗi
-  const dhm={},mn={};let pl=null,kh=null,chotLe=false;
+  const dhm={},mn={};let pl=null,kh=null,chotLe=false,nhomMoi=null;
   for(const k of Object.keys(doi)){
     const o=ds[k],v=doi[k];
     if(o.noi==='pl'){pl=v;continue;}
+    if(o.noi==='nhom'){if(rptNhomLoai(v)===rptSlType()){if(rptSlType()==='Sỉ')mn.si_nhom_kh=v||null;}
+      else{const k=rptNhomKhoa(r);if(k)return bao(k);nhomMoi=v;}continue;}
     if(o.noi==='tt'){if(v==='Chốt đơn')chotLe=true;else mn.status=v||null;continue;}
     if(o.noi==='kh'){const ma=rptSiChuanMa(v);
       if(!ma)return bao('Mã KH không đúng dạng. Ví dụ đúng: KH007620');
@@ -8120,6 +8151,7 @@ async function rptSiLuuTatCa(){
   // Sale ĐỘI KIA -> hỏi chuyển khách (07/10/2026); huỷ thì không lưu gì
   const chuyenSang=mn.si_sale!==undefined&&String(mn.si_sale||'')!==String(r.staff||'')&&rptSlCanChuyen(mn.si_sale)?mn.si_sale:'';
   if(chuyenSang&&!rptSlHoiChuyen(chuyenSang,1,r.name))return;
+  if(nhomMoi&&!rptNhomHoi([r],nhomMoi))return;
   // 2) ghi
   if(msg)msg.innerHTML='<span style="color:var(--muted)">Đang lưu…</span>';if(nut)nut.disabled=true;
   try{
@@ -8138,6 +8170,9 @@ async function rptSiLuuTatCa(){
     // Phân loại: đi đúng hàm của ô chọn trên bảng (gắn thẻ Pancake; chọn "Đã ra đơn" thì vào luồng chốt, hỏi Mã KH)
     const vaoChot=pl!==null&&rptSiTheTuPhanLoai(pl)==='CHỐT ĐƠN'&&!r.isChot;
     if(pl!==null)await rptSiSetPhanLoai(r.leadId,pl,null);
+    if(nhomMoi){const r1=rptSlBuildMaster().find(x=>x.leadId===r.leadId)||r;qcCloseModal();
+      if(kh)await rptSlSaveKH(r.leadId,kh,null,false);
+      return await rptSlDoiNhomKh([r1],nhomMoi,null,true);}
     // Mã KH của khách Pancake: dán vào ghi chú đơn, chạy ngầm như tab Nhập Liệu
     if(kh){qcCloseModal();await rptSlSaveKH(r.leadId,kh,null,false);return;}
     if(chotLe){qcCloseModal();await rptSlChotFlow(r.leadId,null);return;}
@@ -8385,10 +8420,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='22/12 16:22';
+const APP_VERSION='23/12 14:12';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=642;
+const APP_BAN=643;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -8781,6 +8816,8 @@ const LOGIC_XU_LY=[
   ['Trả hàng','App CHƯA trừ phiếu trả hàng Kiot ("Doanh thu thuần" trên Kiot có trừ) — chờ anh quyết','19/10'],
   ['So với Kiot Tổng quan','Kiot doanh thu thuần = hoá đơn, theo ngày xuất HĐ, trừ trả hàng; app = đơn đặt hàng theo ngày tạo đơn. Đối chiếu đúng ở Data Hub › Đối soát (so với đơn đặt hàng + HĐ bán thẳng)','19/10']]],
  ['Sỉ / Lẻ · Online / Offline',[
+  ['Nhóm khách hàng','Chọn ở Master / hồ sơ / lúc thêm khách. "Khách lẻ" = báo cáo Lẻ, các nhóm còn lại = báo cáo Sỉ; chọn nhóm của bên kia thì khách chuyển hẳn sang bên kia (đổi cả thẻ Pancake). Lựa chọn tay thắng thẻ Pancake và nhóm Kiot. Khách đã chốt: chỉ Admin / quản lý chuyển','23/12'],
+  ['Tên khách','Khách có Mã KH: lấy tên trên Kiot, sửa trên Kiot thì app tự đổi theo. Chưa có mã: tên Pancake / tên Sale nhập','23/12'],
   ['Sỉ / Lẻ bên Kiot','Theo NHÓM khách Kiot (Khách buôn / NPP / CTV / đại lý = Sỉ · Khách lẻ = Lẻ); không ghi nhóm thì theo chi nhánh mua nhiều hơn (Tổng kho sỉ Shidai = Sỉ). Báo cáo Lẻ không nhận đơn ở chi nhánh Sỉ / của khách nhóm buôn','24/9'],
   ['Khách Kiot đổi nhóm','Kiot đổi nhóm lẻ ↔ buôn → dòng khách job tự tạo tự chuyển Lẻ / Sỉ theo (lượt chăm sóc chuyển theo, có nhật ký). Dòng Sale nhập tay / khách Pancake không tự chuyển','16/10'],
   ['Sỉ / Lẻ bên Pancake','Theo thẻ KH SỈ / KH LẺ; không thẻ thì theo đơn khác cùng SĐT; vẫn không có thì page Shidai = Sỉ, còn lại Lẻ. Khách mua dùng gia đình = KH LẺ','27/9'],
@@ -9682,7 +9719,7 @@ const RPT_SL_TINH={
 // Gộp TẤT CẢ thành 1 trường "Địa chỉ" -- không tách Tỉnh/TP, Quận/Huyện riêng nữa.
 function rptSlDiaChiKiot(kiotCusts){
   for(const c of(kiotCusts||[])){
-    const parts=[c.ward_name,c.location_name].map(x=>(x||'').trim()).filter(Boolean);
+    const dc=String(c.address||'').trim(),parts=[dc].concat([c.ward_name,c.location_name].map(x=>(x||'').trim()).filter(x=>x&&!dc.toLowerCase().includes(x.toLowerCase()))).filter(Boolean);   // + địa chỉ đường / số nhà (23/12/2026)
     if(parts.length)return parts.join(', ');
     const m=/[-–]\s*([A-Za-zĐđ]{2,5})\s*$/.exec((c.name||'').trim());
     const t=m&&RPT_SL_TINH[m[1].toUpperCase()];
@@ -9746,7 +9783,7 @@ document.addEventListener('click',e=>{
 // bộ lọc (ngày, Sale, trạng thái, brand) -- anh Hải 25/9/2026. Không có bộ lọc nào thì nút ẩn.
 function rptSlCoLoc(){
   const rg=modRange(rptSlMod());
-  return !!(rg.from||rg.to||window._rptSiLoc||rptSlF('master','sale')||rptSlF('master','status')||rptSlF('master','sp')||rptSlF('master','brand')||rptSlF('master','nguon')||rptSlF('master','cham'));
+  return !!(rg.from||rg.to||window._rptSiLoc||rptSlF('master','sale')||rptSlF('master','status')||rptSlF('master','sp')||rptSlF('master','brand')||rptSlF('master','nguon')||rptSlF('master','cham')||rptSlF('master','mien')||rptSlF('master','nhomkh'));
 }
 function rptSlThaoLoc(){
   modRanges[rptSlMod()]={from:'',to:''};
@@ -9756,7 +9793,7 @@ function rptSlThaoLoc(){
 }
 function rptSlSetF(tab,k,v){
   window['_rptSlF_'+rptSlType()+tab]=Object.assign({},window['_rptSlF_'+rptSlType()+tab],{[k]:Array.isArray(v)?v:(v?[v]:[])});
-  window[tab==='master'?'_rptSlMasterPage':'_rptSlCrmPage']=1;
+  window[tab==='master'?'_rptSlMasterPage':tab==='kiot'?'_rptSlKiotPage':'_rptSlCrmPage']=1;
   if(tab==='cv'){if(typeof renderCongViec==='function')renderCongViec();return;}   // bộ lọc của Báo cáo công việc (04/11/2026)
   rptSlRender();
 }
@@ -9949,8 +9986,8 @@ function rptSlApplyF(tab,list,opt){
   const nguonCua=r=>/offline/i.test(r.nguon||'')?'Offline':(/online/i.test(r.nguon||'')||rptSlType()!=='Sỉ')?'Online':'Chưa rõ nguồn';
   let st=rptSlF(tab,'status');
   if(st){st=st.filter(x=>rptSlLocTTDs().includes(x));if(!st.length)st='';}   // giá trị lọc cũ không còn trong danh sách -> bỏ, đừng lọc ngầm ra 0
-  const cham=rptSlF(tab,'cham');
-  return list.filter(r=>(!cham||rptSlChamLoc(r).some(x=>cham.includes(x)))&&
+  const cham=rptSlF(tab,'cham'),mien=rptSlF(tab,'mien');   // vùng miền theo Tỉnh/TP của khách (23/12/2026)
+  return list.filter(r=>(!mien||mien.includes(rptMienCua(r.tinh&&r.tinh.moi)))&&(!cham||rptSlChamLoc(r).some(x=>cham.includes(x)))&&
     (!sale||sale.includes(rptSlSaleLoc(r)))&&
     (ng?ng.includes(rptSlNguonNhan(r)):!(anOffKiot&&rptSlNguonNhan(r)==='Offline · Kiot'))&&
     (!st||st.includes(rptSlLocTT(r))||(st.includes(RPT_SL_TT_VIP)&&rptSlLaVip(r))||(st.includes(RPT_SL_TT_BL)&&rptSlLaBl(r))||(st.includes(RPT_SL_TT_AI)&&rptSlLaAi(r)))&&
@@ -9988,7 +10025,7 @@ function rptSlFilterBar(tab){
   const ip='height:30px;box-sizing:border-box;padding:3px 10px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:11px;font-weight:700;font-family:var(--font);outline:none;cursor:pointer';
   const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const one=(k,label,opts)=>rptSlMsLoc(tab,k,label,opts);
-  return one('sale','Sales',sales)+one('status','Trạng thái',stats)+one('cham','Chăm sóc',RPT_SL_CHAM_DS)
+  return one('sale','Sales',sales)+one('status','Trạng thái',stats)+one('cham','Chăm sóc',RPT_SL_CHAM_DS)+one('mien','Vùng miền',RPT_MIEN_DS)
     +one('nguon','Nguồn',RPT_SL_NGUON_DS.filter(x=>full.some(r=>rptSlNguonNhan(r)===x)))
     +(rptSlType()==='Sỉ'?one('sp','Sản phẩm',[...new Set(RPT_SI_SPQT_DS),'(chưa rõ)'])
       +one('nhomkh','Nhóm KH',[...new Set(RPT_SI_CHON.si_nhom_kh.concat(full.map(rptSiNhomKH).filter(Boolean))),'(chưa phân nhóm)']):'')+one('brand','Brand',brands);
@@ -10159,7 +10196,9 @@ function rptSlBuildMasterRaw(){
   // 27/9/2026 anh Hải mở rộng: khách Pancake CÓ SĐT (đơn chưa huỷ) là vào báo cáo luôn, cả Sỉ lẫn Lẻ,
   // KHÔNG cần thẻ gì. Đơn chưa có SĐT thì vẫn phải có thẻ như cũ (Lẻ: CHỐT ĐƠN / BÀN GIAO / TIỀM NĂNG).
   const duDK=rptSlType()==='Sỉ'?duSi:(o=>dhIsQualified(o)||(!dhHuy(o)&&coSdt(o)));
-  Object.keys(byKey).forEach(k=>{if(!byKey[k].some(duDK))delete byKey[k];});
+  // khách đã CHỌN TAY nhóm Lẻ / Sỉ (loai_sua, 23/12/2026) thì luôn nhận -- 2 bên đòi điều kiện khác nhau, không thì chuyển xong rơi khỏi cả 2 báo cáo
+  const duTay=o=>!dhHuy(o)&&dhLoaiSuaCua(o)===rptSlType();
+  Object.keys(byKey).forEach(k=>{if(!byKey[k].some(o=>duDK(o)||duTay(o)))delete byKey[k];});
   let rows=Object.entries(byKey).map(([key,orders])=>{
     orders.sort((a,b)=>String(a.order_date).localeCompare(String(b.order_date)));
     const last=orders[orders.length-1];
@@ -10514,6 +10553,7 @@ function rptSlBuildMasterRaw(){
       if(!r.siTaiChinh)r.siTaiChinh=sh.tai_chinh||'';
       if(!r.siPhanLoai)r.siPhanLoai=sh.phan_loai||'';
       if(!r.siNhomKH)r.siNhomKH=sh.nhom_kh||'';
+      r.siNhomKH=rptNhomChuan(r.siNhomKH);   // tên nhóm cũ -> tên mới (23/12/2026)
       if(!r.siGiayPhep)r.siGiayPhep=sh.gpkd||'';
       if(!r.siFanpage)r.siFanpage=sh.fanpage||'';
       ['siNguoiDaiDien','siDiaChi','siMoHinh','siDienTich','siTaiChinh','siNhomKH','siGiayPhep','siFanpage']
@@ -10622,6 +10662,8 @@ function rptSlBuildMasterRaw(){
     const kcS=kiotCustByCode();
     rows.forEach(r=>{
       const giu=[],bo=[];
+      // Sale / quản lý đã CHỌN TAY khách này là Lẻ -> giữ đơn, không thì khách bên Lẻ mà đơn rơi khỏi cả 2 báo cáo (23/12/2026)
+      if((r.kords||[]).length&&rptSlIdsCua(r).some(id=>String((rptSlManual[id]||{}).loai_sua||'')==='Lẻ'))return;
       (r.kords||[]).forEach(x=>{(KIOT_CN_SI.test(x.branch_name||'')||kiotLoaiKhach(kcS[x.customer_code])==='Sỉ'?bo:giu).push(x);});
       if(!bo.length)return;
       r.kords=giu;r.donCuaSi=bo;
@@ -10684,6 +10726,11 @@ function rptSlBuildMasterRaw(){
   // của chính Sale đó -> Sale không thấy khách để chăm.
   rows.forEach(r=>{const mn=Object.assign({},...rptSlIdsCua(r).map(id=>rptSlManual[id]||{}).map(m=>Object.fromEntries(Object.entries(m).filter(([k,v])=>v!==null&&v!==''))),
     Object.fromEntries(Object.entries(rptSlManual[r.leadId]||{}).filter(([k,v])=>v!==null&&v!=='')));r.tinh=rptSlTinhCua(r,mn);});
+  // TÊN KHÁCH THEO KIOT (anh Hải 23/12/2026: "phần tên khách lấy theo kiot cho dễ phân biệt, sửa trên kiot là app tự cập nhật"): khách có Mã KH ->
+  // tên hiện tại trên Kiot, thắng cả tên Sale sửa (ten_sua). Đặt CUỐI hàm: mọi bước gộp / ghép lịch sử ở trên vẫn chạy theo tên gốc.
+  // Tên gốc (Pancake / Sale nhập) giữ ở r.tenApp -> ghép lượt chăm sóc + cảnh báo "mã gán nhầm" vẫn so bằng tên gốc.
+  {const kcT=kiotCustByCode();rows.forEach(r=>{r.tenApp=r.name;r.tenKiot='';const c=r.kh&&kcT[r.kh],t=String(c&&c.name||'').trim();
+    if(t&&!/^khách lẻ$/i.test(t)){r.name=t;r.tenKiot=t;}});}
   if(window._rptSlSaleMaTam)rows.forEach(r=>rptSlIdsCua(r).forEach(id=>{window._rptSlSaleMaTam[id]=r.staff||'';}));
   (window._rptSlViecGiao=window._rptSlViecGiao||{})[rptSlType()]=rows.filter(r=>r.viecGiao);
   (window._rptSlViecXong=window._rptSlViecXong||{})[rptSlType()]=rows.filter(r=>(r.viecXong||[]).length);
@@ -10830,7 +10877,42 @@ async function rptSiSetPhanLoai(leadId,giaTri,el){
 // NHÓM KHÁCH HÀNG SỈ (Jaycie đề nghị 08/12/2026, anh Hải giao 09/12/2026): Khách buôn / Đại Lí / Đại Lí Chiến Lược / CTV / NPP,
 // danh sách = bảng danh_muc loai si_nhom_kh (bút ✏ ở tiêu đề cột để thêm / đổi tên / đổi màu). Lưu saleretail_manual.si_nhom_kh,
 // cùng ô với hồ sơ khách. Chỉ để phân nhóm + lọc, KHÔNG đổi số liệu báo cáo.
-function rptSiNhomKH(r){return String(r.siNhomKH||'').trim();}
+function rptSiNhomKH(r){return r.vangLai?'':rptSlType()==='Sỉ'?String(r.siNhomKH||'').trim():RPT_NHOM_LE;}
+// ĐỔI NHÓM KHÁC BÊN = CHUYỂN KHÁCH Lẻ <-> Sỉ (23/12/2026). Dùng chung cho ô chọn ở bảng, hồ sơ, hàng loạt. Đi đúng rptSlChuyenLoai (thẻ Pancake, dòng nhập
+// tay, lịch sử chăm sóc, việc đang giao) như mục Trùng SĐT; Sale phụ trách giữ nguyên. Khách ĐÃ CHỐT: Sale không tự chuyển (kéo doanh thu sang bên kia).
+function rptNhomKhoa(r){return r.vangLai?'Dòng Khách vãng lai không đổi nhóm được':rptSlKhoaChot(r)?'Khách đã chốt đơn — chỉ Admin / quản lý chuyển được giữa Lẻ và Sỉ':'';}
+function rptNhomHoi(ds,nhom){
+  const tu=rptSlType(),dich=rptNhomLoai(nhom),kc=kiotCustByCode(),r=ds[0]||{};
+  const lech=ds.filter(x=>{const g=String((x.kh&&kc[x.kh]||{}).customer_group||'');return dich==='Lẻ'?KIOT_NHOM_SI.test(g):KIOT_NHOM_LE.test(g);});
+  return confirm('Chuyển '+(ds.length>1?ds.length+' khách':'khách "'+(r.name||'')+'" ('+(r.kh||r.leadId)+')')+' sang nhóm "'+nhom+'"?\n\n• khách rời Master Sale '+tu+', sang Master Sale '+dich
+    +'\n• đổi thẻ Pancake KH '+tu.toUpperCase()+' → KH '+dich.toUpperCase()+'\n• lịch sử chăm sóc, việc đang giao, Sale phụ trách giữ nguyên'
+    +(dich==='Lẻ'&&ds.some(x=>(x.kords||[]).some(o=>String(o.purchase_date||'')<KIOT_MOC_LE))?'\n• báo cáo Lẻ chỉ tính đơn từ 1/1/2026: đơn cũ hơn sẽ không còn trong doanh thu':'')
+    +(lech.length?'\n\nTrên Kiot '+(ds.length>1?lech.length+' khách':'khách này')+' đang ở nhóm '+(dich==='Lẻ'?'sỉ':'lẻ')+' — nhớ sửa nhóm trên Kiot cho khớp.':''));
+}
+async function rptSlDoiNhomKh(ds,nhom,el,daHoi){
+  const dich=rptNhomLoai(nhom),chu=el&&el.tagName==='BUTTON'?el.textContent:'';
+  if(dich===rptSlType()){if(dich==='Lẻ')alert('Các khách này đang ở nhóm "'+RPT_NHOM_LE+'" rồi.');return false;}
+  const duoc=ds.filter(r=>!rptNhomKhoa(r)),khoa=ds.length-duoc.length;
+  if(!duoc.length){alert(rptNhomKhoa(ds[0]||{})||'Không có khách nào để chuyển.');return false;}
+  if(duoc.length>30){alert('Mỗi lần chuyển tối đa 30 khách giữa Lẻ và Sỉ (mỗi khách phải đổi thẻ trên Pancake).');return false;}
+  if(khoa&&!confirm(khoa+' khách đã chốt đơn sẽ được BỎ QUA (chỉ Admin / quản lý chuyển được). Tiếp tục với '+duoc.length+' khách còn lại?'))return false;
+  if(!daHoi&&!rptNhomHoi(duoc,nhom))return false;
+  if(el)el.disabled=true;
+  const kq=[];
+  try{
+    let i=0;
+    for(const r of duoc){i++;if(chu)el.textContent='Chuyển '+i+'/'+duoc.length+'…';
+      const sale=String(r.staff||'').trim(),viec=String((r.viecGiao||{}).nguoi_xu_ly||'').trim();
+      kq.push(await rptSlChuyenLoai(r,viec||sale,dich));
+      const ghi={si_nhom_kh:dich==='Sỉ'?nhom:null};
+      if(sale&&rptSlSaleCuaDoi().includes(sale))ghi.si_sale=sale;   // giữ người đang phụ trách
+      await rptSlSaveManual(r.leadId,ghi);}
+    rptSlBaoChuyen(kq,dich);
+  }catch(e){rptBaoLoi('Chuyển nhóm khách',e);}
+  finally{if(el&&el.isConnected){el.disabled=false;if(chu)el.textContent=chu;}
+    rptSlChonDs().clear();window._kiotOrdByCode=null;window._rptSlLoaiCache={};window._rptSlVer=(window._rptSlVer||0)+1;rptSlXoaCache(true);rptSlRender();}
+  return true;
+}
 // TỰ ĐIỀN THEO NHÓM KHÁCH KIOT (anh Hải 09/12/2026): khách Sỉ chưa có Nhóm KH (Sale chưa chọn, sheet cũ không ghi) -> lấy theo
 // nhóm của Mã KH bên Kiot. CHỈ HIỂN THỊ, không ghi CSDL: Sale chọn nhóm khác ở ô là lưu đè; Kiot đổi nhóm thì app tự theo.
 // Kiot (09/12/2026): Khách buôn 780 · Khách NPP Nến 30 · Khách Đại Lí Nến 9 · "Khách buôn|Khách NPP Nến" 2 (-> NPP, nhóm cụ thể hơn).
@@ -10838,28 +10920,31 @@ function rptSiNhomKH(r){return String(r.siNhomKH||'').trim();}
 function rptSiNhomTuKiot(r){
   const c=r.kh&&kiotCustByCode()[r.kh],g=String(c&&c.customer_group||'');
   if(!g)return '';
-  if(/npp|phân phối|phan phoi/i.test(g))return 'NPP';
-  if(/đại l[ýí]|dai ly|dai li/i.test(g))return 'Đại Lí';
-  if(/ctv|cộng tác|cong tac/i.test(g))return 'CTV';
-  if(/buôn|buon/i.test(g))return 'Khách buôn';
+  if(/npp|phân phối|phan phoi/i.test(g))return 'Nhà Phân Phối';
+  if(/ctv|cộng tác|cong tac/i.test(g))return 'Cộng Tác Viên';
+  if(/đại l[ýí]|dai ly|dai li|buôn|buon/i.test(g))return 'Đại Lí / Khách Buôn';   // gộp 1 nhóm (23/12/2026)
   return '';
 }
 function rptSiNhomKHSelect(r){
-  const v=rptSiNhomKH(r),ds=RPT_SI_CHON.si_nhom_kh;
+  if(r.vangLai)return '<td><span style="color:var(--muted)">—</span></td>';
+  const v=rptSiNhomKH(r),ds=rptNhomDs(),laLe=rptSlType()!=='Sỉ';
   const mau=(v&&dmMau('si_nhom_kh',v))||'var(--text2)';
   const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const q=String.fromCharCode(39);
   const tip=r.siNhomKHKiot?'Tự điền theo nhóm khách Kiot ('+e(((kiotCustByCode()[r.kh]||{}).customer_group)||'')+') — chọn nhóm khác để sửa':'Nhóm khách hàng — chọn để sửa';
   return '<td onclick="rptSlStop(event)" title="'+tip+'">'
     +'<select onchange="rptSiSetNhomKH('+q+e(r.leadId)+q+',this.value,this)"'
-    +' style="max-width:140px;height:26px;padding:1px 6px;border:1.5px solid '+(v?'color-mix(in srgb,'+mau+' 45%,transparent)':'var(--border)')
+    +' style="max-width:160px;height:26px;padding:1px 6px;border:1.5px solid '+(v?'color-mix(in srgb,'+mau+' 45%,transparent)':'var(--border)')
     +';border-radius:20px;background:'+(v?'color-mix(in srgb,'+mau+' 12%,transparent)':'var(--surface)')
     +';color:'+mau+';font-size:10.5px;font-weight:800;font-family:var(--font);cursor:pointer;outline:none'+(r.siNhomKHKiot?';border-style:dashed':'')+'">'
-    +'<option value=""'+(v?'':' selected')+'>—</option>'
+    +(laLe?'':'<option value=""'+(v?'':' selected')+'>—</option>')
     +ds.concat(v&&!ds.includes(v)?[v]:[]).map(x=>'<option value="'+e(x)+'"'+(v===x?' selected':'')+'>'+e(x)+'</option>').join('')   // giữ giá trị cũ ngoài danh mục
     +'</select></td>';
 }
 async function rptSiSetNhomKH(leadId,giaTri,el){
+  if(rptNhomLoai(giaTri)!==rptSlType()){const r=rptSlBuildMaster().find(x=>x.leadId===leadId);
+    if(!r||!(await rptSlDoiNhomKh([r],giaTri,el))){if(el&&el.isConnected){const i=[...el.options].findIndex(o=>o.defaultSelected);el.selectedIndex=i<0?0:i;}}
+    return;}
   if(el){el.disabled=true;el.style.opacity='.6';}
   try{await rptSlSaveManual(leadId,{si_nhom_kh:giaTri||null});rptSlXoaCache();rptSlRender();}   // rptSlSaveManual tự ghi nhật ký
   catch(e){if(el){el.disabled=false;el.style.opacity='1';}rptBaoLoi('Lưu nhóm khách hàng',e);}
@@ -10905,7 +10990,7 @@ function rptSiNguonChip(r){
   if(n==='Offline')return chip(nh,'rgba(245,158,11,.15)','#b45309');
   return nh==='Online · Pancake'?chip(nh,'var(--accent-l)','var(--accent)'):chip(nh,'rgba(249,115,22,.14)','#c2410c');
 }
-function rptSlMasterRowSi(r){
+function rptSlMasterRowSi(r,stt){
   const e=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const nho='font-size:11px';
   const mo=v=>v?'<span style="'+nho+'">'+e(v)+'</span>':'<span style="color:var(--muted)">—</span>';
@@ -10924,12 +11009,12 @@ function rptSlMasterRowSi(r){
   const rg=modRange(rptSlMod()),coLoc=!!(rg.from||rg.to);
   const congDon=r._chiCS?0:((r.revenue+r.repeatRevenue)||(coLoc?0:Number(sh.gia_tri_cong_don||0)));
   return '<tr style="cursor:pointer" onclick="rptSlShowCustomer(\''+r.key.replace(/'/g,"\\'")+'\',false)">'
-    +rptSlChonO(r)+'<td style="white-space:nowrap">'+(dmy(r.created||sh.ngay_tao)||'—')+rptSlAiThe(r)+rptSlNhanCu(r.created||sh.ngay_tao,rptSlLyDoKy(r))+'</td>'
+    +rptSlChonO(r)+(stt?'<td class="num" style="width:44px;font-size:11.5px;font-weight:700;color:var(--muted)">'+num(stt)+'</td>':'')+'<td style="white-space:nowrap">'+(dmy(r.created||sh.ngay_tao)||'—')+rptSlAiThe(r)+rptSlNhanCu(r.created||sh.ngay_tao,rptSlLyDoKy(r))+'</td>'
     +'<td>'+rptSiNguonChip(r)+'</td>'
     +rptSlSaleO(r)
     +'<td class="name">'+rptSlTenKhach(r)+rptSlMaDuoiTen(r)+rptSlSdtDuoiTen(r)+'</td>'   // SĐT gộp dưới mã (anh Hải 02/10/2026)
     +rptSiPhanLoaiSelect(r)
-    +(rptSlType()==='Sỉ'?rptSiNhomKHSelect(r):'')   // Nhóm KH sửa ngay trên Master Sỉ (anh Hải 09/12/2026)
+    +rptSiNhomKHSelect(r)   // Nhóm KH sửa ngay trên Master (Sỉ 09/12/2026, cả Lẻ 23/12/2026)
     +'<td onclick="rptSlStop(event)" style="white-space:nowrap"><div style="display:flex;gap:6px;justify-content:center">'+rptSiTraoDoiO(r)+'</div></td>'
     // CS cuối = ngày + "x ngày" chưa liên hệ ở dòng dưới (gộp 2 cột, anh Hải 01/10/2026)
     +'<td style="white-space:nowrap">'+(csCuoi?dmy(csCuoi)+'<div style="font-size:10.5px;font-weight:700;color:'+mauNghi+'">'+num(nghi2)+' ngày</div>':'—')+'</td>'
@@ -11145,7 +11230,7 @@ const RPT_SL_MASTER_HEAD_SI='<th>Ngày tạo</th><th>Nguồn</th><th>Sales phụ
   +'<th>Tên cửa hàng</th><th>Phân loại KH</th>'
   +'<th>Hội thoại Pancake</th><th>CS cuối</th>'   // GỘP MASTER + CRM (anh Hải 07/10/2026): có lại bong bóng trao đổi gần nhất
   +'<th>Doanh thu</th><th></th>';
-Object.defineProperty(window,'RPT_SL_MASTER_HEAD',{get:()=>rptSlChonHetTh()+RPT_SL_MASTER_HEAD_SI.replace('<th>Phân loại KH</th>','<th>Phân loại KH'+dmBut('si_phan_loai')+'</th>'+(rptSlType()==='Sỉ'?'<th>Nhóm KH'+dmBut('si_nhom_kh')+'</th>':''))
+Object.defineProperty(window,'RPT_SL_MASTER_HEAD',{get:()=>rptSlChonHetTh()+'<th style="width:44px">STT</th>'+RPT_SL_MASTER_HEAD_SI.replace('<th>Phân loại KH</th>','<th>Phân loại KH'+dmBut('si_phan_loai')+'</th><th>Nhóm KH'+dmBut('si_nhom_kh')+'</th>')
   .replace('<th>Tên cửa hàng</th>',rptSlType()==='Sỉ'?'<th>Tên cửa hàng</th>':'<th>Họ tên khách</th>')
   .replace('<th>Sales phụ trách</th>','<th>Sales phụ trách'+dmBut(rptSlType()==='Sỉ'?'sale_si':'sale_le')+'</th>')});
 // Ô TRẠNG THÁI đổi được ngay trên Master Lẻ (anh Hải 02/10/2026), như cột Phân loại bên Sỉ. Danh sách lấy từ danh mục;
@@ -11159,8 +11244,8 @@ function rptSlTtChon(r){
     +'<option value=""'+(cur?'':' selected')+'>— chọn —</option>'
     +ds.map(x=>'<option value="'+e(x)+'"'+(x===cur?' selected':'')+'>'+e(x)+'</option>').join('')+'</select>';
 }
-function rptSlMasterRow(r){
-  return rptSlMasterRowSi(r);   // Lẻ dùng chung dòng Master của Sỉ (02/10/2026); phần dưới giữ để tra lại
+function rptSlMasterRow(r,stt){
+  return rptSlMasterRowSi(r,stt);   // Lẻ dùng chung dòng Master của Sỉ (02/10/2026); phần dưới giữ để tra lại
   return `<tr style="cursor:pointer" onclick="rptSlShowCustomer('${r.key.replace(/'/g,"\\'")}')">
     <td style="white-space:nowrap">${dmy(r.created)||'—'}${rptSlNhanCu(r.created,rptSlLyDoKy(r))}</td>
     <td>${rptSlSrcBadge(r)}</td>
@@ -11462,7 +11547,7 @@ function rptSlTimKhop(r,q,them){
   q=String(q||'').trim();if(!q)return true;
   const qb=rptSlBoDau(q).replace(/\s+/g,' ').trim(),laSo=/^[\d\s.+()-]+$/.test(q),qs=laSo?rptSlSoTim(q):'';
   const idx=rptSlTimIdx(),ids=(()=>{try{return rptSlIdsCua(r);}catch(e){return [r.leadId];}})();
-  const ten=[r.name,r.kiotName,r.kh,r.leadId].concat(them||[]),so=[r.phone].concat((r.phones||[]).map(p=>p.so));
+  const ten=[r.name,r.tenApp,r.kiotName,r.kh,r.leadId].concat(them||[]),so=[r.phone].concat((r.phones||[]).map(p=>p.so));
   ids.forEach(id=>{const x=idx.get(id);if(x){ten.push(...x.ten);so.push(...x.so);}ten.push(id);});
   const kc=r.kh&&kiotCustByCode()[r.kh];if(kc){ten.push(kc.name);so.push(kc.phone);}
   if(laSo&&qs.length>=3)return so.some(x=>rptSlSoTim(x).includes(qs))||ten.some(x=>String(x||'').toUpperCase().includes(q.toUpperCase()));
@@ -11486,6 +11571,7 @@ function rptSlTimDaGo(q){
 }
 function rptSiNguonCua(r){return /offline/i.test(r.nguon||'')?'Offline':(/online/i.test(r.nguon||'')?'Online':'Chưa rõ nguồn');}
 function rptSlMasterHtmlRaw(){
+  if(window._rptSlXemKiot&&dashSuaKhach())return rptSlKiotHtml();
   const allRaw=rptSlPeriod();
   const laSi=true,daCham=rptSiDaChamTrongKy();   // Lẻ + Sỉ cùng giao diện (02/10/2026)
   // MASTER SỈ: khách có LƯỢT CHĂM SÓC trong kỳ cũng hiện ở bảng thường (anh Hải chốt 01/10/2026), cạnh khách tạo / có đơn
@@ -11515,13 +11601,13 @@ function rptSlMasterHtmlRaw(){
   const page=window._rptSlMasterPage||1;
   // Bảng chỉ giữ các trường Sale dùng hàng ngày; mọi trường còn lại (Brand, Nhóm KH, Trạng thái, Mã KH,
   // Nối bằng, Tên Kiot, hoá đơn, lịch sử đơn...) nằm trong modal "Chi tiết" ở cột cuối.
-  const rows=list.slice((page-1)*pageSize,page*pageSize).map(rptSlMasterRow).join('');
+  const rows=list.slice((page-1)*pageSize,page*pageSize).map((r,i)=>rptSlMasterRow(r,(page-1)*pageSize+i+1)).join('');   // STT chạy theo danh sách đang lọc (23/12/2026)
   const rev=list.reduce((s,r)=>s+r.revenue+(r.repeatRevenue||0),0);   // cộng cả đơn mua lại = khớp tổng cột Doanh thu (01/10/2026)
   return `
     <!-- Master không còn dash: các ô chuyển sang tab CRM (anh Hải 02/10/2026) -->
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center;justify-content:flex-start">
       ${rptSlFilterBar('master')}
-      <span style="flex:1 1 0"></span>${true?'<button onclick="rptSiThemKhachForm()" class="refresh-btn" style="padding:7px 18px;font-size:12.5px;font-weight:800;letter-spacing:.01em;box-shadow:0 2px 10px rgba(0,145,174,.35)">+ THÊM KHÁCH MỚI</button>':''}${rptSiChuongLoc()}
+      <span style="flex:1 1 0"></span>${dashSuaKhach()?'<button onclick="rptSlKiotXem(true)" class="btn-ghost" title="Đối chiếu danh sách khách trên Kiot với app" style="margin:0;height:30px;padding:0 14px;font-size:11.5px;font-weight:800">Khách Kiot</button>':''}${true?'<button onclick="rptSiThemKhachForm()" class="refresh-btn" style="padding:7px 18px;font-size:12.5px;font-weight:800;letter-spacing:.01em;box-shadow:0 2px 10px rgba(0,145,174,.35)">+ THÊM KHÁCH MỚI</button>':''}${rptSiChuongLoc()}
       <input id="rptSlMasterSearch" value="${(window._rptSlMasterQ||'').replace(/"/g,'&quot;')}" placeholder="Tên / SĐT / Mã KH…" oninput="window._rptSlMasterQ=this.value;window._rptSlMasterPage=1;clearTimeout(window._rptSlT);window._rptSlT=setTimeout(rptSlRender,350)" style="height:30px;box-sizing:border-box;padding:3px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:11px;font-weight:600;font-family:var(--font);min-width:230px;outline:none">
       ${rptSlCoLoc()?'<button onclick="rptSlThaoLoc()" class="btn-ghost" title="Tháo hết bộ lọc: ngày, Sale, trạng thái, brand" style="margin:0;height:30px;padding:0 14px;font-size:11.5px;font-weight:800">Tất cả</button>':''}
     </div>
@@ -11531,7 +11617,7 @@ function rptSlMasterHtmlRaw(){
         <span style="margin-left:auto;font-size:11px;color:var(--muted)">Doanh thu trong bộ lọc: <b style="color:var(--green)">${vnd(rev)}</b></span></div>
       <div class="tbl-scroll"><table>
         <thead><tr>${RPT_SL_MASTER_HEAD}</tr></thead>
-        <tbody>${rows||'<tr><td colspan="'+(rptSlType()==='Sỉ'?13:12)+'">'+(q?rptSlTimRong(q):rptSlEmptyHtml(false))+rptSlTimDaGo(q)+'</td></tr>'}</tbody>
+        <tbody>${rows||'<tr><td colspan="13">'+(q?rptSlTimRong(q):rptSlEmptyHtml(false))+rptSlTimDaGo(q)+'</td></tr>'}</tbody>
       </table></div>
       <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border-top:1px solid var(--border)">
         <button class="refresh-btn" ${page<=1?'disabled':''} onclick="rptSlSetMasterPage(${page-1})">‹ Trước</button>
@@ -11539,6 +11625,94 @@ function rptSlMasterHtmlRaw(){
         <button class="refresh-btn" ${page>=totalPages?'disabled':''} onclick="rptSlSetMasterPage(${page+1})">Sau ›</button>
       </div>
     </div>`;
+}
+// ── BẢNG KHÁCH KIOT (23/12/2026, chị quản lý: "đồng bộ toàn bộ khách trên kiot và app để biết danh sách đã có bao nhiêu người... bổ sung thông tin
+// còn thiếu"): MỌI khách trên Kiot, có cả khách cũ trước 2026. Chỉ để đối chiếu + tìm khách thiếu thông tin -- KHÔNG tạo dòng trong app, KHÔNG vào
+// Master / báo cáo / Daily Task (luật "chỉ xem từ 2026"). Admin + leader xem (Sale bị giới hạn phạm vi thì không).
+function rptSlKiotXem(on){window._rptSlXemKiot=!!on;window._rptSlKiotPage=1;window._rptSlMoLoc=null;rptSlRender();}
+async function rptSlKiotTai(ep){
+  const k=window._rptSlKiotKho;if(!ep&&k&&Date.now()-k.luc<600000)return;
+  if(window._rptSlKiotDang)return;window._rptSlKiotDang=true;
+  try{window._rptSlKiotKho={luc:Date.now(),ds:await sbFetchAll('kiot_customers','select=*&order=kiot_created_date.desc,id.desc')};window._rptSlKiotLoi='';}
+  catch(e){window._rptSlKiotLoi=e.message;window._rptSlKiotKho={luc:Date.now(),ds:[]};}
+  finally{window._rptSlKiotDang=false;}
+  if(window._rptSlXemKiot)rptSlRender();
+}
+const RPT_KIOT_THIEU=[['Thiếu SĐT',x=>!x.c.phone],['Thiếu địa chỉ',x=>!x.c.address],['Thiếu tỉnh / thành',x=>!x.tinhKiot],['Thiếu nhóm khách',x=>!x.c.customer_group],['Thiếu email',x=>!x.c.email]];
+function rptSlKiotDong(){
+  const kho=window._rptSlKiotKho;if(!kho)return [];
+  const khoa=[window._rptSlVer||0,dhOrders.length,dhManual.length,kiotOrders.length,kiotCustomers.length].join('|');
+  if(kho.dong&&kho.khoa===khoa&&kho.goc===rptSlManual)return kho.dong;
+  const co={};['Sỉ','Lẻ'].forEach(T=>rptSlMasterLoaiKia(true,T).forEach(r=>[r.kh].concat((r.kiotCusts||[]).map(c=>c&&c.code)).filter(Boolean).forEach(m=>{if(!co[m])co[m]={T,key:r.key,tinh:(r.tinh||{}).moi||''};})));
+  kho.dong=kho.ds.map(c=>{const a=co[c.code],T=a?a.T:kiotLoaiKhach(c),t=rptSlTinhCua({kh:c.code,kiotCusts:[c]},{})||{};
+    return {c,app:a||null,T,tinhKiot:t.moi||'',tinh:(a&&a.tinh)||t.moi||'',nhom:T==='Lẻ'?RPT_NHOM_LE:(rptSiNhomTuKiot({kh:c.code})||'(chưa phân nhóm)')};});
+  kho.khoa=khoa;kho.goc=rptSlManual;return kho.dong;
+}
+function rptSlKiotHtml(){
+  const T=rptSlType(),e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),q1=String.fromCharCode(39);
+  if(!window._rptSlKiotKho||Date.now()-window._rptSlKiotKho.luc>600000)rptSlKiotTai();
+  const nutVe='<button onclick="rptSlKiotXem(false)" class="btn-ghost" style="margin:0;height:30px;padding:0 14px;font-size:11.5px;font-weight:800">‹ Master</button>';
+  if(!window._rptSlKiotKho)return '<div style="margin-bottom:16px">'+nutVe+'</div><div class="tbl-card" style="padding:26px;text-align:center;font-size:12.5px;font-weight:700;color:var(--muted)">Đang tải khách Kiot…</div>';
+  const ca=rptSlKiotDong(),cua=ca.filter(x=>x.T===T),f=k=>rptSlF('kiot',k),coApp=f('app'),nk=f('nhomkh'),mien=f('mien'),thieu=f('thieu'),q=String(window._rptSlKiotQ||'').trim();
+  const qb=rptSlBoDau(q),laSo=/^[\d\s.+()-]+$/.test(q),qs=laSo?rptSlSoTim(q):'';
+  const list=cua.filter(x=>(!coApp||coApp.includes(x.app?'Đã có trong app':'Chưa có trong app'))&&(!nk||nk.includes(x.nhom))&&(!mien||mien.includes(rptMienCua(x.tinh)))
+    &&(!thieu||thieu.every(t=>(RPT_KIOT_THIEU.find(y=>y[0]===t)||[0,()=>true])[1](x)))
+    &&(!q||(laSo&&qs.length>=3?rptSlSoTim(x.c.phone).includes(qs)||String(x.c.code).includes(q):rptSlBoDau(x.c.name+' '+x.c.code).includes(qb))));
+  const soLoc=k=>rptSlFArr('kiot',k).length,dangLoc=soLoc('app')+soLoc('nhomkh')+soLoc('mien')+soLoc('thieu');
+  const pageSize=50,tong=Math.max(1,Math.ceil(list.length/pageSize)),page=Math.min(window._rptSlKiotPage||1,tong);window._rptSlKiotPage=page;
+  const trong='<span style="color:var(--muted)">—</span>',o=v=>v?'<span style="font-size:11.5px">'+e(v)+'</span>':trong;
+  const rows=list.slice((page-1)*pageSize,page*pageSize).map((x,i)=>{const c=x.c;
+    return '<tr'+(x.app?' style="cursor:pointer" onclick="rptSlShowCustomer('+q1+e(String(x.app.key).replace(/'/g,"\\'"))+q1+',false)"':'')+'>'
+      +'<td class="num" style="width:44px;font-size:11.5px;font-weight:700;color:var(--muted)">'+num((page-1)*pageSize+i+1)+'</td>'
+      +'<td style="white-space:nowrap;font-size:11.5px;font-weight:700">'+rptSlKiotLink(c.code,e(c.code))+'</td>'
+      +'<td class="name">'+e(c.name||'—')+'</td>'
+      +'<td style="white-space:nowrap">'+o(c.phone)+'</td>'
+      +'<td style="font-size:11.5px;font-weight:700">'+e(x.nhom)+'</td>'
+      +'<td>'+o(x.tinh)+'</td>'
+      +'<td style="white-space:normal;min-width:200px">'+o(c.address)+'</td>'
+      +'<td style="white-space:nowrap;font-size:11.5px">'+(c.kiot_created_date?dmy(tbGioVN(c.kiot_created_date)):'—')+'</td>'
+      +'<td onclick="rptSlStop(event)" style="white-space:nowrap">'+(x.app?'<span style="color:var(--green);font-size:11.5px;font-weight:800">Đã có</span>'
+        :'<button onclick="rptSlKiotThem('+q1+e(c.code)+q1+')" class="btn-ghost" style="margin:0;height:26px;padding:0 10px;font-size:11px">+ Thêm vào app</button>')+'</td></tr>';}).join('');
+  return '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center">'+nutVe
+    +rptSlMsLoc('kiot','app','Trong app',['Đã có trong app','Chưa có trong app'])
+    +(T==='Sỉ'?rptSlMsLoc('kiot','nhomkh','Nhóm KH',[...new Set(cua.map(x=>x.nhom))].sort((a,b)=>a.localeCompare(b,'vi'))):'')
+    +rptSlMsLoc('kiot','mien','Vùng miền',RPT_MIEN_DS)+rptSlMsLoc('kiot','thieu','Thông tin',RPT_KIOT_THIEU.map(x=>x[0]))
+    +'<span style="flex:1 1 0"></span><input id="rptSlKiotSearch" value="'+e(q)+'" placeholder="Tên / SĐT / Mã KH…" oninput="window._rptSlKiotQ=this.value;window._rptSlKiotPage=1;clearTimeout(window._rptSlT);window._rptSlT=setTimeout(rptSlRender,350)" style="height:30px;box-sizing:border-box;padding:3px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:11px;font-weight:600;font-family:var(--font);min-width:230px;outline:none">'
+    +(dangLoc?'<button onclick="window['+q1+'_rptSlF_'+T+'kiot'+q1+']={};window._rptSlKiotPage=1;rptSlRender()" class="btn-ghost" style="margin:0;height:30px;padding:0 14px;font-size:11.5px;font-weight:800">Tất cả</button>':'')+'</div>'
+    +'<div class="tbl-card"><div class="tbl-head"><div class="tbl-title">Khách trên Kiot — '+T+'</div><div class="tbl-count">'+num(list.length)+'</div>'
+    +'<span style="margin-left:auto;font-size:11px;color:var(--muted)">Kiot <b>'+num(cua.length)+'</b> · trong app <b style="color:var(--green)">'+num(cua.filter(x=>x.app).length)+'</b> · chưa có <b style="color:var(--text)">'+num(cua.filter(x=>!x.app).length)+'</b></span></div>'
+    +(window._rptSlKiotLoi?'<div style="padding:12px 16px;color:var(--red);font-size:12px;font-weight:700">Chưa tải được khách Kiot: '+e(window._rptSlKiotLoi)+'</div>':'')
+    +'<div class="tbl-scroll"><table><thead><tr><th style="width:44px">STT</th><th>Mã KH</th><th>Tên khách</th><th>SĐT</th><th>Nhóm KH</th><th>Tỉnh / TP</th><th>Địa chỉ</th><th>Ngày tạo</th><th>Trong app</th></tr></thead>'
+    +'<tbody>'+(rows||'<tr><td colspan="9" style="padding:22px;text-align:center;font-size:12.5px;font-weight:700;color:var(--muted)">Không có khách nào khớp bộ lọc</td></tr>')+'</tbody></table></div>'
+    +'<div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border-top:1px solid var(--border)">'
+    +'<button class="refresh-btn" '+(page<=1?'disabled':'')+' onclick="window._rptSlKiotPage='+(page-1)+';rptSlRender()">‹ Trước</button><span style="font-size:12px;font-weight:700;color:var(--muted)">Trang '+page+'/'+tong+'</span>'
+    +'<button class="refresh-btn" '+(page>=tong?'disabled':'')+' onclick="window._rptSlKiotPage='+(page+1)+';rptSlRender()">Sau ›</button></div></div>';
+}
+// "+ Thêm vào app": mở form Thêm khách, điền sẵn thông tin Kiot -- Sale / Nguồn / Kênh vẫn phải chọn tay
+function rptSlKiotThem(code){
+  const c=((window._rptSlKiotKho||{}).ds||[]).find(x=>x.code===code);if(!c)return;
+  rptSiThemKhachForm();
+  const dat=(id,v)=>{const el=document.getElementById(id);if(el&&v)el.value=v;};
+  dat('siT_ten',c.name);dat('siT_sdt',c.phone);dat('siT_ma',c.code);dat('siT_diachi',rptSlDiaChiKiot([c]));
+  if(rptSlType()==='Sỉ')dat('siT_nhom',rptSiNhomTuKiot({kh:c.code}));
+}
+// KHUNG "THÔNG TIN TRÊN KIOT" trong hồ sơ: mọi trường Kiot có của khách, ô trống hiện "—" để biết còn thiếu gì mà bổ sung bên Kiot
+function rptSlKiotKhungHtml(c){
+  const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  if(!c)return '<span style="color:var(--muted);font-size:12px;font-weight:600">Không thấy khách này trên Kiot</span>';
+  const o=(n,v,rong)=>'<div style="min-width:0'+(rong?';grid-column:1/-1':'')+'"><div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em">'+n+'</div>'
+    +'<div style="font-size:12.5px;font-weight:700;margin-top:3px;word-break:break-word">'+(v?e(v):'<span style="color:var(--muted);font-weight:600">—</span>')+'</div></div>';
+  const no=Number(c.debt||0),diem=Number(c.diem||0);
+  return o('Tên',c.name)+o('Nhóm khách',String(c.customer_group||'').replace(/\|/g,' · '))+o('SĐT',[c.phone,c.sdt_phu].filter(Boolean).join(' · '))+o('Email',c.email)
+    +o('Giới tính',c.gioi_tinh)+o('Ngày sinh',c.ngay_sinh?dmy(c.ngay_sinh):'')+o('Phường / xã',c.ward_name)+o('Khu vực',c.location_name)+o('Địa chỉ',c.address,true)
+    +o('Công ty',c.cong_ty)+o('Mã số thuế',c.ma_so_thue)+o('Công nợ',no?vnd(no):'')+o('Điểm tích luỹ',diem?num(diem):'')
+    +o('Tổng bán trên Kiot',Number(c.total_invoiced||0)?vnd(c.total_invoiced):'')+o('Ngày tạo trên Kiot',c.kiot_created_date?dmy(tbGioVN(c.kiot_created_date)):'')
+    +o('Xuất hoá đơn cho',[c.hd_ten,c.hd_dia_chi,c.hd_email,c.hd_sdt].filter(Boolean).join(' · '),true)+o('Ghi chú trên Kiot',c.ghi_chu,true);
+}
+async function rptSlKiotKhungNap(code){
+  const el=()=>document.getElementById('hsKiotKhung');if(!code||!el())return;
+  let h='';try{h=rptSlKiotKhungHtml(await kiotLoadKhach(code));}catch(e){h='<span style="color:var(--red);font-size:12px;font-weight:700">Chưa tải được: '+String(e.message).replace(/</g,'&lt;')+'</span>';}
+  if(el()&&el().dataset.ma===code)el().innerHTML=h;
 }
 // ── GHI CHÚ RIÊNG của khách (tab giữa trong hồ sơ khách Sỉ) ──
 // Nguồn gốc: cột "Ghi chú KH (ngày sinh, sở thích, tính cách,...)" của sheet 1.MASTER DATA SỈ --
@@ -11649,7 +11823,7 @@ function rptSlLaGiaoViec(x){return String(x&&x.hinh_thuc||'')==='Giao việc';}
 function rptSlCsRows(r,caViec){
   if(!caViec)return rptSlCsRows(r,true).filter(x=>!rptSlLaGiaoViec(x));
   const ma=String(r.kh||'').toUpperCase();
-  const ten=String(r.name||'').trim().toLowerCase();
+  const ten=String(r.tenApp||r.name||'').trim().toLowerCase();   // tên gốc, không phải tên Kiot (23/12/2026)
   const so=rptSlSoCua(r),ids=rptSlIdsCua(r);
   const I=rptSlCsIdx(),ung=new Set();
   ids.forEach(i=>(I.lead[i]||[]).forEach(x=>ung.add(x)));
@@ -11930,6 +12104,7 @@ function rptSlShowCustomer(key,sua){
     fld('Trạng thái',esc(r.status),RPT_SL_STATUS_COLOR[r.status],'trang_thai'),
     laSiThat?fld('Phân loại KH',esc(r.siPhanLoai),rptSiPhanLoaiMau(r.siPhanLoai),'si_phan_loai')
       :fld('Phân loại KH',esc(r.siPhanLoai)+(r.ttTuDong?' <span style="font-size:10.5px;color:var(--muted);font-weight:700">· tự đặt</span>':''),rptSiPhanLoaiMau(r.siPhanLoai),'si_phan_loai'),
+    fld('Nhóm khách hàng',esc(rptSiNhomKH(r)),dmMau('si_nhom_kh',rptSiNhomKH(r)),'si_nhom_kh'),   // cả Lẻ + Sỉ (23/12/2026)
     laSiThat?fld('Sản phẩm quan tâm',r.siSpQT?esc(r.siSpQT)+(r.siSpQTNguon?' <span title="'+esc(r.siSpQTLy||'')+'" style="font-size:10.5px;color:var(--muted);font-weight:700;cursor:help">· '+esc(r.siSpQTNguon==='Tay'?'Sale chọn':'theo '+r.siSpQTNguon.toLowerCase())+'</span>':''):'',dmMau('si_sp_quan_tam',r.siSpQT),'si_sp_quan_tam')
       :fld('Sản phẩm quan tâm',esc(r.siSpCs)),
     // Sỉ: lấy từ lượt chăm sóc gần nhất (tab Lịch sử chăm sóc), chưa có lượt nào thì mới dùng số cũ
@@ -11940,7 +12115,7 @@ function rptSlShowCustomer(key,sua){
   ];
   const gKiot=[
     fld('Mã KH Kiot',r.kh?rptSlKiotLink(r.kh,'<code>'+esc(r.kh)+'</code> ↗'):'','','ma_kh'),
-    fld('Tên bên Kiot',esc(r.kiotName)),
+    fld('Tên Pancake / Sale nhập',esc(r.tenKiot&&r.tenApp!==r.tenKiot?r.tenApp:'')),   // tên chính đã là tên Kiot (23/12/2026)
     fld('Số đơn đặt hàng Kiot',num(r.kords.length)),
     ...dtF,
     fld('Ngày đặt hàng gần nhất',esc(dmy(r.lastKiotDate))),
@@ -11951,7 +12126,6 @@ function rptSlShowCustomer(key,sua){
     fld('Mô hình hợp tác',esc(r.siMoHinh),'','si_mo_hinh'),
     fld('Diện tích showroom',esc(r.siDienTich),'','si_dien_tich'),
     fld('Khả năng tài chính',esc(r.siTaiChinh),/xấu/i.test(r.siTaiChinh||'')?'var(--red)':'var(--green)','si_tai_chinh'),
-    fld('Nhóm khách hàng',esc(r.siNhomKH),'','si_nhom_kh'),
     fld('Giấy phép kinh doanh',esc(r.siGiayPhep),'','si_giay_phep'),
     fld('Fanpage / website',r.siFanpage?'<a href="'+esc(r.siFanpage)+'" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700;text-decoration:none">Mở trang ↗</a>':'','','si_fanpage'),
   ]:[];
@@ -11964,6 +12138,7 @@ function rptSlShowCustomer(key,sua){
       return nd?esc(nd):'<span style="color:var(--muted);font-weight:600">—</span>';})()}</div>`;
   const info=khung('Liên hệ',gLienHe)+khung('Nguồn & kênh',gNguon)+khung('Phụ trách & chăm sóc',gPhuTrach)+khung('Kiot & doanh thu',gKiot)
     +khung('Hồ sơ cửa hàng',gCuaHang)
+    +(!suaSi&&r.kh&&!window._rptSlChiInfo?khung('Thông tin trên Kiot',['<div id="hsKiotKhung" data-ma="'+esc(r.kh)+'" style="display:contents"><span style="color:var(--muted);font-size:12px;font-weight:600">Đang tải…</span></div>'],true):'')
     +(nguonLH?khung('Nguồn liên hệ · '+rptSlNguonGon(r).length+' nguồn (cùng 1 khách)',[nguonLH],true):'')
     +khung(suaSi?'Nội dung trao đổi':'Nội dung trao đổi gần nhất',[ndCuoi],true);
   // Thanh báo chế độ sửa: nói rõ ô nào sửa được, kèm nút Xoá khách (trước nằm ở form sửa cũ) và nút Xong.
@@ -12035,6 +12210,7 @@ function rptSlShowCustomer(key,sua){
       </div>
     </div></div>`;
   if(tabAnh)rptSlAnhNap(key);
+  rptSlKiotKhungNap(r.kh);
   if(tabCs){rptSlCsAnhChoVe();rptSlCsAnhNap(key);}
 }
 // ẢNH / TÀI LIỆU TRONG HỒ SƠ KHÁCH (anh Hải 17/10/2026: "thêm ảnh vào profile khách hàng" -- nhận diện cửa hàng, tình trạng; ảnh tài liệu).
@@ -12434,7 +12610,7 @@ function rptSlMaNgo(all){
     // XÁC NHẬN THEO TỪNG DÒNG (anh Hải 25/9/2026): nhóm chung mã, Sale tích 2 dòng "cùng 1 người" thì CHỈ 2 dòng
     // đó được xác nhận; dòng còn lại (khác tên, không để lại số) quay về mục "Mã KH nghi gán nhầm khách".
     const daXN=id=>{const m=rptSlManual[id]||{};return !!m.ma_ok&&(!m.ma_ok_code||m.ma_ok_code===r.kh);};
-    const cacDong=(r.nguonLienHe&&r.nguonLienHe.length?r.nguonLienHe:[{leadId:r.leadId,ten:r.name,sdt:(r.phones||[]).filter(p=>!p.tuKiot).map(p=>p.so)}])
+    const cacDong=(r.nguonLienHe&&r.nguonLienHe.length?r.nguonLienHe:[{leadId:r.leadId,ten:r.tenApp||r.name,sdt:(r.phones||[]).filter(p=>!p.tuKiot).map(p=>p.so)}])
       .map(x=>({id:x.leadId,name:x.ten||'',ds:(x.sdt||[]).map(rptSlLast9).filter(Boolean)}))
       .filter((d,i,a)=>!tuKiot.has(d.id)||a.every(y=>tuKiot.has(y.id)));   // bỏ dòng tự tạo từ Kiot (còn dòng khác)
     const daDong=cacDong.filter(d=>daXN(d.id));
@@ -12457,10 +12633,10 @@ function rptSlMaNgo(all){
     const sdtKH=(r.phones||[]).filter(p=>!p.tuKiot).map(p=>rptSlLast9(p.so)).filter(Boolean);
     const sdtKiot=rptSlLast9(kc.phone||kc.phone_key||'');
     const lechSdt=sdtKH.length&&sdtKiot&&!sdtKH.includes(sdtKiot);
-    const lechTen=dhNameMismatch(r.name,kc.name||'');
+    const lechTen=dhNameMismatch(r.tenApp||r.name,kc.name||'');
     // chỉ lấy SỐ CỦA PANCAKE, tuyệt đối không lấy số mượn từ Kiot
     const soPC=x=>((x.phones||[]).filter(p=>!p.tuKiot).map(p=>rptSlLast9(p.so)).filter(Boolean));
-    const dongs=[{id:r.leadId,name:r.name,ds:sdtKH},...(r.mergedRows||[]).map(x=>({id:x.leadId,name:x.name,ds:soPC(x)}))]
+    const dongs=[{id:r.leadId,name:r.tenApp||r.name,ds:sdtKH},...(r.mergedRows||[]).map(x=>({id:x.leadId,name:x.name,ds:soPC(x)}))]
       .filter((d,i,a)=>!tuKiot.has(d.id)||a.every(y=>tuKiot.has(y.id)));
     const thieuSo=dongs.filter(d=>!d.ds.length);
     const cungSo=dongs.length>1&&!thieuSo.length
@@ -12949,7 +13125,7 @@ function rptSlTrungMaHtml(ds){
   const ten9=t=>rptSlChuTen(t).map(rptSlBoDau).join(' ');
   return ds.map((r,j)=>{
     const kc=(r.kiotCusts||[])[0]||{};
-    const dong=(r.nguonLienHe&&r.nguonLienHe.length?r.nguonLienHe:[{leadId:r.leadId,ngay:r.created,kenh:r.kenh,ten:r.name,sale:r.staff,sdt:[]}]);
+    const dong=(r.nguonLienHe&&r.nguonLienHe.length?r.nguonLienHe:[{leadId:r.leadId,ngay:r.created,kenh:r.kenh,ten:r.tenApp||r.name,sale:r.staff,sdt:[]}]);
     const dau=dong[0];
     const so9=x=>(x.sdt||[]).map(rptSlLast9).filter(Boolean);
     // CHÚ THÍCH NHÓM (anh Hải 25/9/2026): chỉ ghi ĐIỂM CHUNG + LÝ DO NGHI, không gắn nhãn từng dòng.

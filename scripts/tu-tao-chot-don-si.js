@@ -23,7 +23,7 @@ const CHI_XEM = process.env.KHO === '1';
 
 const H = { apikey: SERVICE_ROLE_KEY, Authorization: 'Bearer ' + SERVICE_ROLE_KEY, 'Content-Type': 'application/json' };
 const CN_SI = /tổng kho|tong kho|shidai|sỉ/i;
-const NHOM_SI = /buôn|buon|npp|ctv|phân phối|thị trường|đại lý/i;
+const NHOM_SI = /buôn|buon|npp|ctv|phân phối|thị trường|đại lý|đại lí/i;
 const NHOM_LE = /khách lẻ|khach le/i;
 const vn = n => Math.round(n || 0).toLocaleString('vi');
 const maKH = s => { const m = /KH\s*0*(\d{3,7})/i.exec(s || ''); return m ? 'KH' + m[1].padStart(6, '0') : ''; };

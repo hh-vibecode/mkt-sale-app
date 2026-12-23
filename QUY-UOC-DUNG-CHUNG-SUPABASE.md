@@ -21,7 +21,7 @@ Soạn 29/9/2026 bởi Monsieur Claude.
 ## 2. Ai sở hữu bảng nào
 
 - **MKT / Sale (lõi, nhiều app đọc):** `datahub_orders`, `datahub_manual`, `saleretail_manual`, `salesi_crm`, `salesi_crm_note`, `mkt_ads_trang_thai`, `dang_xem`, `kiot_orders`,
-  `kiot_invoices`, `kiot_customers`, `kiot_don_giu_tinh`, `mkt_spend`, `danh_muc`, `sale_nhan_su`, `pancake_tu_tao_don`, `pancake_gan_the_qc` (+ cột `gan_lai_luc` 11/12), `so_qc_tiem_nang` (11/12, so khớp khách tiềm năng QC cuối ngày), `job_moc`,
+  `kiot_invoices`, `kiot_customers` (+ 12 cột thông tin khách 23/12), `sao_luu_nhom_kh_20261223`, `kiot_don_giu_tinh`, `mkt_spend`, `danh_muc`, `sale_nhan_su`, `pancake_tu_tao_don`, `pancake_gan_the_qc` (+ cột `gan_lai_luc` 11/12), `so_qc_tiem_nang` (11/12, so khớp khách tiềm năng QC cuối ngày), `job_moc`,
   `activity_log`, `sync_log`, `datahub_sync_log`, `backup_snapshots`, `kiot_hang` (danh mục hàng + nhóm cha, 30/10/2026), `zalo_noi_kh` (nối khách Zalo ↔ khách app do Sale gắn ở Báo cáo công việc, 13/11/2026; app QC đọc được để điền ma_kh),
   `kiot_so_khop` (nhật ký so khớp Kiot ↔ app 2 lần / ngày, 10/11/2026; từ 17/11 chỉ người đăng nhập đọc, cột `doanh_thu` = kết quả so doanh thu 2 app).
   **`cv_phan_hoi_ngay` + hàm `cv_chep_phan_hoi()`, `cv_go_miss_cu()` + pg_cron `cv-phan-hoi-gio` / `-dem-1` / `-dem-2` / `-cu` (18/11/2026, đổi nhịp 22/12/2026)** — bản chụp CHỈ ĐỌC của view QC `qc_phan_hoi_ngay` cho

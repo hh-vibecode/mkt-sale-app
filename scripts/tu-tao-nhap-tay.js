@@ -26,7 +26,7 @@ const CHI_XEM = process.env.KHO === '1';
 const H = { apikey: SERVICE_ROLE_KEY, Authorization: 'Bearer ' + SERVICE_ROLE_KEY, 'Content-Type': 'application/json' };
 const ONLINE = /facebook|tiktok|website|instagram|shopee|google|haravan/i;
 const CN_SI = /tổng kho|tong kho|shidai|sỉ/i;
-const NHOM_SI = /buôn|buon|npp|ctv|phân phối|thị trường|đại lý/i;
+const NHOM_SI = /buôn|buon|npp|ctv|phân phối|thị trường|đại lý|đại lí/i;
 const NHOM_LE = /khách lẻ|khach le/i;
 const vn = n => Math.round(n || 0).toLocaleString('vi');
 const maKH = s => { const m = /KH\s*0*(\d{3,7})/i.exec(s || ''); return m ? 'KH' + m[1].padStart(6, '0') : ''; };
@@ -156,7 +156,9 @@ async function ghiLog(body, id) {
     // gạt đơn của khách nhóm buôn (luật 24/9) mà bên Sỉ không có dòng -> 7,7tr rơi khỏi cả 2 bên. Anh chọn "tự chuyển theo Kiot":
     // CHỈ dòng tự tạo (note "Tự tạo từ đơn Kiot"), CHỈ khi nhóm Kiot GHI RÕ buôn / lẻ (không đoán theo chi nhánh) -> đổi sale_type
     // + lượt chăm sóc (loai) theo, ghi activity_log để soát. Dòng Sale nhập tay / khách Pancake không tự đụng.
-    const doiLoai = dm.filter(r => /^Tự tạo từ đơn Kiot/i.test(r.note || '') && r.kiot_code && byCode[r.kiot_code]).map(r => {
+    // 23/12/2026: khách đã CHỌN TAY nhóm Lẻ / Sỉ trong app (saleretail_manual.loai_sua) -> giữ lựa chọn đó, không đổi ngược theo Kiot.
+    const chonTay = new Set((await doc('saleretail_manual', 'lead_id,loai_sua&loai_sua=not.is.null')).filter(x => String(x.loai_sua || '').trim()).map(x => x.lead_id));
+    const doiLoai = dm.filter(r => /^Tự tạo từ đơn Kiot/i.test(r.note || '') && r.kiot_code && byCode[r.kiot_code] && !chonTay.has('M-' + String(r.id).padStart(4, '0'))).map(r => {
       const c = byCode[r.kiot_code], g = c.customer_group || '';
       const dich = laShopee(c) ? 'Lẻ' : NHOM_SI.test(g) ? 'Sỉ' : NHOM_LE.test(g) ? 'Lẻ' : null;
       return dich && dich !== (r.sale_type || 'Lẻ') ? { r, c, dich, cu: r.sale_type || 'Lẻ' } : null; }).filter(Boolean);
