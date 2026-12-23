@@ -2,7 +2,7 @@
 
 - **ANH GỬI YÊU CẦU BẰNG HÌNH ẢNH → LÀM XONG LUÔN GỬI KÈM BẢN UPDATE NGẮN ĐỂ COPY** (anh Hải chốt 23/12/2026, áp cho mọi app, TRỪ Văn phòng ảo):
   cuối báo cáo đặt 1 khối ``` chứa tin nhắn gửi thẳng được cho người đã nhắn yêu cầu trong ảnh. Không đợi anh nhắc.
-  Đánh số đúng theo các ý trong ảnh, mỗi ý 1 dòng: đã làm gì, xem / bấm ở đâu; ý nào chưa làm hoặc làm khác yêu cầu thì ghi rõ. Lời thường, chữ trơn
+  Đánh số đúng theo các ý trong ảnh, mỗi ý 1 dòng: đã làm gì, xem / bấm ở đâu; ý nào chưa làm hoặc làm khác yêu cầu thì ghi rõ. KHÔNG xưng hô anh / chị / em / ạ trong khối. Lời thường, chữ trơn
   (không in đậm, bảng, thuật ngữ code), không đưa chuyện nội bộ (lỗi đã sửa, CSDL, câu hỏi chờ anh quyết). Phần kỹ thuật / rủi ro báo anh riêng, ngoài khối.
 
 Làm việc bằng tiếng Việt, gọi người dùng là **anh** (anh Hải). Mọi thứ Claude tạo ký tên **Monsieur Claude**.
