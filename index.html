@@ -8420,10 +8420,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='23/12 14:12';
+const APP_VERSION='23/12 17:00';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=643;
+const APP_BAN=644;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -12806,7 +12806,45 @@ function qcTnHtml(ds){
         +'</td></tr>';}).join('')
     +'</tbody></table></div>';
 }
-function rptSlTodoBuckets(){
+// ── KHÁCH CŨ NHẮN LẠI (anh Hải 23/12/2026: Sale Sỉ báo thiếu data, tra ra khách có trong app từ trước nhưng để "Không tiềm năng" / "Lead cũ",
+// nhắn lại page thì app không đẩy lên -> lọc data mới không thấy). CHỈ SỈ. Nguồn: bản chụp cv_phan_hoi_ngay (mỗi giờ phút 42), 7 ngày gần nhất,
+// Facebook, khách có nhắn, không tính bình luận. Khách cũ = ngày tạo trước ngày nhắn từ 7 ngày. HẾT VIỆC khi có lượt chăm sóc từ ngày khách nhắn.
+// Mục ĐỎ -> tính vào Tổng việc / badge (rptSlTongViec). Khách đã nằm ở việc giao / tiềm năng QC / chưa cập nhật trạng thái thì không lặp lại.
+window._khNl=window._khNl||{rows:null,luc:0,dang:false};
+async function khNlLoad(){
+  const C=window._khNl;if(C.dang||(C.rows&&Date.now()-C.luc<10*60e3))return;
+  C.dang=true;
+  try{const tu=new Date(Date.now()+7*3600e3-6*864e5).toISOString().slice(0,10);   // giờ VN
+    C.rows=await sbFetchAll('cv_phan_hoi_ngay','select=ngay,conv_id,ten_khach,sdt,kenh&ngay=gte.'+tu+'&nen_tang=eq.facebook&khach_nhan=is.true&la_binh_luan=is.false&order=ngay,conv_id');C.luc=Date.now();}
+  catch(e){console.warn('khNlLoad',e);if(!C.rows)C.rows=[];C.luc=Date.now()-8*60e3;}   // lỗi: thử lại sau ~2 phút
+  finally{C.dang=false;}
+  try{const el=document.getElementById('page-'+RPT_SL_CFG['Sỉ'].page);if(el&&el.classList.contains('active'))rptSlRender();}catch(e){}
+}
+function khNlDs(b){
+  if(rptSlType()!=='Sỉ')return [];
+  const C=window._khNl;if(!C.rows||Date.now()-C.luc>10*60e3)khNlLoad();
+  if(!C.rows)return [];
+  const I=qcTnIdx(rptSlBuildMaster()),co=new Set([].concat(b.viecGiao||[],b.chuaTT||[],(b.qcTn||[]).filter(x=>x.do).map(x=>x.r)).filter(Boolean).map(r=>r.leadId)),m={};
+  C.rows.forEach(q=>{const r=qcTnTim(I,{pancake_conversation_id:q.conv_id,sdt:q.sdt});if(!r||r.vangLai||co.has(r.leadId))return;
+    const d=String(q.ngay).slice(0,10),tao=String(rptSlNgayTao(r)||'').slice(0,10);
+    if(!tao||tao>bcnCong(d,-7))return;
+    if(!m[r.leadId]||d>m[r.leadId].ngay)m[r.leadId]={r,q,ngay:d};});
+  return Object.values(m).filter(x=>!(String(x.r.siCsThat||'')>=x.ngay)).sort((a,c)=>c.ngay.localeCompare(a.ngay)||String(a.r.staff||'').localeCompare(String(c.r.staff||''),'vi'));
+}
+function khNlHtml(ds){
+  const e=cvE,q=String.fromCharCode(39),nut='margin-left:5px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:7px;height:26px;padding:0 10px;cursor:pointer;font-size:11px;font-weight:700';
+  return '<div class="tbl-scroll"><table><thead><tr><th>Ngày nhắn</th><th>Sales</th><th>Khách</th><th>Ngày tạo</th><th>Phân loại</th><th>Lượt chăm cuối</th><th></th></tr></thead><tbody>'
+    +ds.map(x=>{const r=x.r,k=String(r.key).replace(/'/g,'');
+      return '<tr style="cursor:pointer" onclick="rptSlShowCustomer('+q+k+q+')"><td style="white-space:nowrap;font-weight:700">'+dmy(x.ngay)+'</td>'
+        +'<td style="white-space:nowrap">'+rptSlSaleHien(r.staff)+'</td><td class="name">'+rptSlTenKhach(r)+rptSlMaDuoiTen(r)+'</td>'
+        +'<td style="white-space:nowrap">'+(dmy(rptSlNgayTao(r))||'—')+'</td><td>'+e(rptSlLocTT(r)||'—')+'</td>'
+        +'<td style="white-space:nowrap">'+(r.siCsThat?dmy(r.siCsThat):'<span style="color:var(--muted)">chưa chăm</span>')+'</td>'
+        +'<td onclick="rptSlStop(event)" style="white-space:nowrap"><button onclick="rptPcMo('+q+e(x.q.conv_id).replace(/'/g,'')+q+','+q+k+q+',this)" style="'+nut+'">Xem hội thoại</button>'
+        +'<button onclick="rptSlShowCustomer('+q+k+q+');rptSlCsMoForm()" style="'+nut+'">+ Lượt chăm sóc</button></td></tr>';}).join('')
+    +'</tbody></table></div>';
+}
+function rptSlTodoBuckets(){const b=rptSlTodoBucketsGoc();b.khNl=khNlDs(b);return b;}
+function rptSlTodoBucketsGoc(){
   const all=rptSlSortNew(rptSlBuildMaster().filter(r=>!r.vangLai),rptSlNgayTao)   // Khách vãng lai không có việc (08/10/2026)
     .filter(r=>!RPT_SL_DANG_LUU.has(r.leadId))   // dòng vừa điền mã: giấu đi trong lúc chạy ngầm
     .filter(r=>!rptSlLeadCu(r));                  // khách Lead cũ không vào Nhập Liệu (anh Hải 28/9/2026)
@@ -12882,7 +12920,7 @@ function rptSlViecXongDs(){
 }
 function rptSlTongViec(b,nghi){
   const n=(nghi||rptSlNghiTrung(b.all)).length+(b.trungMa||[]).length+rptSlTrungSdtDem(b.trungSdt||rptSlTrungSdt(b.all));
-  return (b.viecGiao||[]).length+(b.qcTn||[]).filter(x=>x.do).length+b.thieuMa.length+b.maSai.length+b.maNgo.length+b.loiHT.length+b.chuaTT.length+n;
+  return (b.viecGiao||[]).length+(b.qcTn||[]).filter(x=>x.do).length+(b.khNl||[]).length+b.thieuMa.length+b.maSai.length+b.maNgo.length+b.loiHT.length+b.chuaTT.length+n;
 }
 // 3 mục QUAN TRỌNG NHẤT luôn mở sẵn data lỗi; các mục còn lại gập lại, bấm tiêu đề mới bung ra.
 function rptSlSecOpen(id){return !!(window._rptSlSecOpen||{})[id];}
@@ -13440,6 +13478,7 @@ function rptSlNlDashDs(k){
         (()=>{const t=g.rows.reduce((s2,x)=>s2+tien(x),0);return t?vnd(t):'—';})()]);keys.push(r.key);});
     (b.qcTn||[]).filter(x=>x.do).forEach(x=>{const r=x.r,nh=x.ckt?'Tiềm năng chưa khai thác hết (QC)':'Khách tiềm năng hỏi, chờ Sale (QC)';rows.push(r?co(r).concat([mau(nh,'var(--red)'),tien(r)?vnd(tien(r)):'—'])
       :[dmy(String(x.q.ngay||'').slice(0,10))||'—',e(x.sale||'—'),e(x.q.ten_khach||'(không tên)')+' <span style="color:var(--muted);font-weight:600">· chưa có trong app</span>',e(x.q.kenh||'—'),mau(nh,'var(--red)'),'—']);keys.push(r?r.key:'');});
+    (b.khNl||[]).forEach(x=>{rows.push(co(x.r).concat([mau('Khách cũ nhắn lại '+dmy(x.ngay),'var(--red)'),tien(x.r)?vnd(tien(x.r)):'—']));keys.push(x.r.key);});
     (b.trungMa||[]).forEach(r=>{rows.push(co(r).concat([mau('Nghi trùng · '+(r.nguonLienHe||[]).length+' dòng chung mã','var(--red)'),tien(r)?vnd(tien(r)):'—']));keys.push(r.key);});
     return dataModal({title:'Tổng việc cần làm',cols:COT.concat(['Việc cần làm','Doanh số']),rows,keys});
   }
@@ -13853,6 +13892,7 @@ function rptSlInputHtml(){
     ${(()=>{const ck=b.qcTn.filter(x=>x.do),tn=b.qcTn.filter(x=>!x.do);
       return rptSlInputSec('sQcCkt','','Khách tiềm năng cần nhắn ngay','QC đánh giá · Sale hứa rồi bỏ lửng, hoặc khách hỏi chưa được trả lời',ck.length,'var(--red)',qcTnHtml(ck),true)
         +rptSlInputSec('sQcTn','','Khách tiềm năng QC đánh giá','chăm tiếp — không tính vào tổng việc cần làm'+(b.qcTn.dat?' · '+num(b.qcTn.dat)+' khách đạt (chỉ thống kê)':''),tn.length,'var(--accent)',qcTnHtml(tn));})()}
+    ${rptSlType()==='Sỉ'?rptSlInputSec('sKhNl','','Khách cũ nhắn lại','nhắn page trong 7 ngày qua · ghi 1 lượt chăm sóc là xong việc',(b.khNl||[]).length,'var(--red)',khNlHtml(b.khNl||[]),true):''}
     ${rptSlInputSec('s1','','Đã chốt đơn nhưng CHƯA có Mã KH Kiot','điền vào đây là ghi thẳng sang ghi chú nội bộ đơn Pancake',b.thieuMa.length,'var(--red)',s1,true)}
     ${rptSlInputSec('sTrungSdt','','Trùng SĐT Sỉ – Lẻ','cùng 1 SĐT nhưng 1 khách bên Sỉ, 1 khách bên Lẻ — chuyển 1 bên sang bên kia hoặc giữ riêng',rptSlTrungSdtDem(b.trungSdt),'var(--red)',rptSlTrungSdtHtml(b.trungSdt),true)}
     ${rptSlInputSec('sTrung','','Nghi trùng khách','tích từ 2 khách cùng nhóm để hợp nhất',nghi.length+b.trungMa.length,'var(--red)',rptSlTrungHtml(nghi,rptSlTrungMaHtml(b.trungMa)),true)}
