@@ -2724,7 +2724,7 @@ async function kiotLoadInvoices(force){
   if(kiotLoaded&&!force)return;
   const QI='select=code,purchase_date,branch_name,sold_by_name,customer_code,customer_name,customer_phone,order_code,total,status,sale_channel,kiot_da_xoa';
   const QO='select=code,purchase_date,branch_name,sold_by_name,customer_code,customer_name,total,total_payment,status,status_value,sale_channel,giao_dia_chi,giao_khu_vuc,kiot_da_xoa';
-  const QK='select=code,name,phone,phone_key,customer_group,location_name,ward_name,address,debt';
+  const QK='select=code,name,phone,phone_key,customer_group,location_name,ward_name,address,debt,kiot_created_date';
   return tai2Chung('kiot',force,async()=>{
   const doi=tai2DoiMoi('kiot');
   if(!force&&!kiotLoaded){
@@ -2752,7 +2752,7 @@ async function kiotLoadInvoices(force){
     sbFetchAll('kiot_invoices','select=code,purchase_date,branch_name,sold_by_name,customer_code,customer_name,customer_phone,order_code,total,status,sale_channel,kiot_da_xoa'),
     // items (danh sách mặt hàng) chiếm 3/4 dung lượng mà chỉ cần lúc mở chi tiết 1 khách -> tải riêng
     sbFetchAll('kiot_orders','select=code,purchase_date,branch_name,sold_by_name,customer_code,customer_name,total,total_payment,status,status_value,sale_channel,giao_dia_chi,giao_khu_vuc,kiot_da_xoa'),
-    sbFetchAll('kiot_customers','select=code,name,phone,phone_key,customer_group,location_name,ward_name,address,debt'),
+    sbFetchAll('kiot_customers','select=code,name,phone,phone_key,customer_group,location_name,ward_name,address,debt,kiot_created_date'),
   ]);
   if(_tai2.doi.kiot!==doi)return;
   kiotInvoices=hdA;kiotOrders=ddA;kiotCustomers=khA;
@@ -8420,10 +8420,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='23/12 17:00';
+const APP_VERSION='24/12 15:36';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=644;
+const APP_BAN=645;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -11245,6 +11245,7 @@ function rptSlTtChon(r){
     +ds.map(x=>'<option value="'+e(x)+'"'+(x===cur?' selected':'')+'>'+e(x)+'</option>').join('')+'</select>';
 }
 function rptSlMasterRow(r,stt){
+  if(r.kho)return rptSlKhoRow(r,stt);   // khách kho Kiot chưa có dòng trong app (24/12/2026)
   return rptSlMasterRowSi(r,stt);   // Lẻ dùng chung dòng Master của Sỉ (02/10/2026); phần dưới giữ để tra lại
   return `<tr style="cursor:pointer" onclick="rptSlShowCustomer('${r.key.replace(/'/g,"\\'")}')">
     <td style="white-space:nowrap">${dmy(r.created)||'—'}${rptSlNhanCu(r.created,rptSlLyDoKy(r))}</td>
@@ -11590,10 +11591,13 @@ function rptSlMasterHtmlRaw(){
   if(!laSi||['Online','Offline','Chưa rõ nguồn'].includes(window._rptSiLoc))window._rptSiLoc='';
   window._rptSiLoc='';const goc=all;   // Master không còn ô dash lọc bảng (02/10/2026) -- lọc theo ô làm ở CRM
   let list=goc;
+  // TOÀN BỘ KHÁCH (24/12/2026): mọi khách của app (bỏ lọc ngày) + khách kho Kiot. Doanh thu vẫn theo kỳ đang lọc. Đang tìm thì dòng kho luôn được dò.
+  const xemHet=!!window._rptSlHet&&dashSuaKhach();
+  if(xemHet&&!q)list=rptSlSortNew(rptSlApplyF('master',rptSlBuildMaster(),{tim:true}).map(r=>dongKy(r,{})).concat(rptSlKhoLoc(rptSlKhoDs())),rptSlNgayTao);
   // Ô TÌM KIẾM: tìm trên TOÀN BỘ khách tài khoản được xem, bỏ qua bộ lọc (anh Hải 13/10/2026, thay luật 25/9 "tìm trong
   // bộ lọc") -- khách còn trong app là phải tìm ra. Xem rptSlTimKhop.
   if(q)list=rptSlApplyF('master',rptSlSortNew(rptSlBuildMaster(),rptSlNgayTao).filter(r=>rptSlTimKhop(r,q)),{tim:true})
-    .map(r=>dongKy(r,{}));   // tìm ra khách ngoài kỳ vẫn hiện, nhưng cột Doanh thu theo KỲ đang lọc (21/10/2026)   // bộ lọc chọn tay vẫn áp (19/10/2026)
+    .map(r=>dongKy(r,{})).concat(rptSlKhoLoc(rptSlKhoDs()).filter(r=>rptSlTimKhop(r,q)));   // tìm ra khách ngoài kỳ vẫn hiện, nhưng cột Doanh thu theo KỲ đang lọc (21/10/2026)   // bộ lọc chọn tay vẫn áp (19/10/2026)
   window._rptSlKeysDangXem=list.map(r=>String(r.leadId||'').replace(/'/g,'')).filter(Boolean);   // cho ô chọn tất cả
   rptSlTrungKeysDung(rptSlBuildMaster());   // thẻ đỏ Trùng Sỉ/Lẻ cạnh tên (13/10/2026)
   const pageSize=50,totalPages=Math.max(1,Math.ceil(list.length/pageSize));
@@ -11607,7 +11611,7 @@ function rptSlMasterHtmlRaw(){
     <!-- Master không còn dash: các ô chuyển sang tab CRM (anh Hải 02/10/2026) -->
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center;justify-content:flex-start">
       ${rptSlFilterBar('master')}
-      <span style="flex:1 1 0"></span>${dashSuaKhach()?'<button onclick="rptSlKiotXem(true)" class="btn-ghost" title="Đối chiếu danh sách khách trên Kiot với app" style="margin:0;height:30px;padding:0 14px;font-size:11.5px;font-weight:800">Khách Kiot</button>':''}${true?'<button onclick="rptSiThemKhachForm()" class="refresh-btn" style="padding:7px 18px;font-size:12.5px;font-weight:800;letter-spacing:.01em;box-shadow:0 2px 10px rgba(0,145,174,.35)">+ THÊM KHÁCH MỚI</button>':''}${rptSiChuongLoc()}
+      <span style="flex:1 1 0"></span>${dashSuaKhach()?'<button onclick="rptSlHetXem('+(xemHet?'false':'true')+')" class="btn-ghost" title="Mọi khách trong app + mọi khách trên Kiot, không theo ngày" style="margin:0;height:30px;padding:0 14px;font-size:11.5px;font-weight:800'+(xemHet?';background:var(--accent);color:#fff;border-color:var(--accent)':'')+'">Toàn bộ khách</button><button onclick="rptSlKiotXem(true)" class="btn-ghost" title="Đối chiếu danh sách khách trên Kiot với app" style="margin:0;height:30px;padding:0 14px;font-size:11.5px;font-weight:800">Khách Kiot</button>':''}${true?'<button onclick="rptSiThemKhachForm()" class="refresh-btn" style="padding:7px 18px;font-size:12.5px;font-weight:800;letter-spacing:.01em;box-shadow:0 2px 10px rgba(0,145,174,.35)">+ THÊM KHÁCH MỚI</button>':''}${rptSiChuongLoc()}
       <input id="rptSlMasterSearch" value="${(window._rptSlMasterQ||'').replace(/"/g,'&quot;')}" placeholder="Tên / SĐT / Mã KH…" oninput="window._rptSlMasterQ=this.value;window._rptSlMasterPage=1;clearTimeout(window._rptSlT);window._rptSlT=setTimeout(rptSlRender,350)" style="height:30px;box-sizing:border-box;padding:3px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:11px;font-weight:600;font-family:var(--font);min-width:230px;outline:none">
       ${rptSlCoLoc()?'<button onclick="rptSlThaoLoc()" class="btn-ghost" title="Tháo hết bộ lọc: ngày, Sale, trạng thái, brand" style="margin:0;height:30px;padding:0 14px;font-size:11.5px;font-weight:800">Tất cả</button>':''}
     </div>
@@ -11625,6 +11629,56 @@ function rptSlMasterHtmlRaw(){
         <button class="refresh-btn" ${page>=totalPages?'disabled':''} onclick="rptSlSetMasterPage(${page+1})">Sau ›</button>
       </div>
     </div>`;
+}
+// ── TOÀN BỘ KHÁCH KIOT NẰM TRONG MASTER (24/12/2026, anh Hải: "đưa hết dữ liệu khách hàng về 1 nguồn tập trung là app mkt"): khách có trên
+// Kiot mà chưa có dòng trong app -> dòng KHO, dựng thẳng từ kiotCustomers (Kiot thêm / sửa khách là app theo, không ghi CSDL). CHỈ hiện ở
+// Master khi bật "Toàn bộ khách" hoặc khi TÌM KIẾM; KHÔNG nằm trong rptSlBuildMaster nên báo cáo / Daily Task / CRM / MKT không đổi.
+// Bỏ: mã chung "khách lẻ" (không phải 1 người) + khách đã bị gỡ khỏi báo cáo. Quyền xem như bảng Khách Kiot: Admin + leader.
+function rptSlKhoDs(){
+  if(!dashSuaKhach()||!kiotLoaded)return [];
+  const T=rptSlType(),khoa=[T,window._rptSlVer||0,dhOrders.length,dhManual.length,kiotOrders.length,kiotCustomers.length,Object.keys(rptSlManual).length].join('|');
+  const c0=window._rptSlKhoCache;if(c0&&c0.khoa===khoa&&c0.goc===kiotCustomers&&c0.man===rptSlManual)return c0.ds;
+  const co=new Set(),so={};
+  ['Sỉ','Lẻ'].forEach(t=>rptSlMasterLoaiKia(true,t).forEach(r=>{[r.kh].concat((r.kiotCusts||[]).map(c=>c&&c.code)).forEach(m=>{if(m)co.add(m);});
+    rptSlSoCuaDong(r).forEach(k=>{if(!so[k])so[k]=r;});}));
+  dhManual.forEach(r=>{if(r.kiot_code&&(rptSlManual[dhManualLeadId(r)]||{}).excluded)co.add(r.kiot_code);});
+  const ds=kiotCustomers.filter(c=>c&&c.code&&!co.has(c.code)&&!/^\s*khách lẻ\s*$/i.test(c.name||'')&&kiotLoaiKhach(c)===T).map(c=>{
+    const t=rptSlTinhCua({kh:c.code,kiotCusts:[c]},{})||{},trung=c.phone_key&&so[c.phone_key];
+    return {kho:true,key:'KHO'+c.code,leadId:'',kh:c.code,name:c.name||'—',kiotName:c.name||'',phone:c.phone||'',phones:c.phone?[{so:c.phone,tuKiot:true}]:[],
+      created:c.kiot_created_date?String(tbGioVN(c.kiot_created_date)).slice(0,10):'',tinh:{moi:t.moi||''},nhom:T==='Lẻ'?RPT_NHOM_LE:rptSiNhomTuKiot({kh:c.code}),
+      trungVoi:trung?(trung.kh||trung.leadId):'',kords:[],repeatOrds:[],orders:[],revenue:0,repeatRevenue:0};});
+  window._rptSlKhoCache={khoa,goc:kiotCustomers,man:rptSlManual,ds};return ds;
+}
+// Bộ lọc cho dòng kho: chỉ có Nhóm KH + Vùng miền; đang lọc theo Sale / Trạng thái / Thương hiệu / Nguồn / Chăm sóc thì dòng kho không thuộc nhóm nào -> ẩn
+function rptSlKhoLoc(ds){
+  if(['sale','status','sp','brand','nguon','cham'].some(k=>rptSlF('master',k)))return [];
+  const mien=rptSlF('master','mien'),nk=rptSlType()==='Sỉ'?rptSlF('master','nhomkh'):'';
+  return ds.filter(r=>(!mien||mien.includes(rptMienCua(r.tinh.moi)))&&(!nk||nk.includes(r.nhom)));
+}
+function rptSlHetXem(on){window._rptSlHet=!!on;window._rptSlMasterPage=1;rptSlRender();}
+function rptSlKhoRow(r,stt){
+  const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),q=String.fromCharCode(39),v='<span style="color:var(--muted)">—</span>';
+  return '<tr style="cursor:pointer" onclick="rptSlKhoMo('+q+e(r.kh)+q+')"><td></td><td class="num" style="width:44px;font-size:11.5px;font-weight:700;color:var(--muted)">'+num(stt)+'</td>'
+    +'<td style="white-space:nowrap">'+(r.created?dmy(r.created):'—')+'</td>'
+    +'<td><span style="display:inline-block;padding:2px 9px;border-radius:20px;background:var(--bg2);color:var(--muted);font-size:10.5px;font-weight:800;white-space:nowrap">Kho Kiot</span></td><td>'+v+'</td>'
+    +'<td class="name">'+e(r.name)+'<div style="font-size:10.5px;font-weight:600">'+rptSlKiotLink(r.kh,e(r.kh))+'</div>'+(r.phone?'<div style="font-size:11px;font-weight:600;color:var(--text2)">'+e(r.phone)+'</div>':'')
+      +(r.trungVoi?'<div style="font-size:10.5px;font-weight:700;color:var(--muted)">Trùng SĐT '+e(r.trungVoi)+'</div>':'')+'</td>'
+    +'<td>'+v+'</td><td style="font-size:11.5px;font-weight:700">'+(r.nhom?e(r.nhom):v)+'</td><td>'+v+'</td><td>—</td><td class="num">—</td>'
+    +'<td onclick="rptSlStop(event)" style="white-space:nowrap"><button onclick="rptSlKiotThem('+q+e(r.kh)+q+')" class="btn-ghost" style="margin:0;height:26px;padding:0 10px;font-size:11px">+ Thêm vào app</button></td></tr>';
+}
+// Bấm dòng kho: khung thông tin Kiot của khách (chỉ xem) + nút đưa vào app để giao Sale / ghi chăm sóc
+async function rptSlKhoMo(code){
+  const c=kiotCustByCode()[code];if(!c)return;
+  const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),q=String.fromCharCode(39);
+  let m=document.getElementById('qcModal');if(!m){m=document.createElement('div');m.id='qcModal';document.body.appendChild(m);}
+  m.innerHTML='<div style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)qcCloseModal()">'
+    +'<div style="background:var(--surface);border-radius:16px;max-width:820px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)">'
+    +'<div style="display:flex;align-items:center;gap:12px;padding:15px 20px;border-bottom:1px solid var(--border)"><div style="font-size:15px;font-weight:800">'+e(c.name||code)+'</div>'
+    +'<div style="font-size:11.5px;font-weight:700">'+rptSlKiotLink(code,e(code))+'</div>'
+    +'<button onclick="rptSlKiotThem('+q+e(code)+q+')" class="refresh-btn" style="margin-left:auto;padding:7px 16px">+ Thêm vào app</button>'
+    +'<button onclick="qcCloseModal()" style="background:var(--bg2);border:none;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:15px;color:var(--text)">✕</button></div>'
+    +'<div id="hsKiotKhung" data-ma="'+e(code)+'" style="padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px"><span style="color:var(--muted);font-size:12px;font-weight:700">Đang tải…</span></div></div></div>';
+  rptSlKiotKhungNap(code);
 }
 // ── BẢNG KHÁCH KIOT (23/12/2026, chị quản lý: "đồng bộ toàn bộ khách trên kiot và app để biết danh sách đã có bao nhiêu người... bổ sung thông tin
 // còn thiếu"): MỌI khách trên Kiot, có cả khách cũ trước 2026. Chỉ để đối chiếu + tìm khách thiếu thông tin -- KHÔNG tạo dòng trong app, KHÔNG vào
@@ -11690,7 +11744,7 @@ function rptSlKiotHtml(){
 }
 // "+ Thêm vào app": mở form Thêm khách, điền sẵn thông tin Kiot -- Sale / Nguồn / Kênh vẫn phải chọn tay
 function rptSlKiotThem(code){
-  const c=((window._rptSlKiotKho||{}).ds||[]).find(x=>x.code===code);if(!c)return;
+  const c=((window._rptSlKiotKho||{}).ds||[]).find(x=>x.code===code)||kiotCustByCode()[code];if(!c)return;
   rptSiThemKhachForm();
   const dat=(id,v)=>{const el=document.getElementById(id);if(el&&v)el.value=v;};
   dat('siT_ten',c.name);dat('siT_sdt',c.phone);dat('siT_ma',c.code);dat('siT_diachi',rptSlDiaChiKiot([c]));
