@@ -33,7 +33,7 @@ const ngayVN = (lui) => {
 };
 const TARGET_DATES = process.env.SYNC_DATE ? [process.env.SYNC_DATE] : [ngayVN(1), ngayVN(0)];
 
-const { detectBrand } = require('./lib/meta-brand.js');   // dùng chung với sync-mkt-vung.js (28/11/2026)
+const { brandKeToan } = require('./lib/meta-brand.js');   // dùng chung với sync-mkt-vung.js (28/11/2026)
 function detectProduct(name) {
   const n = (name || '').toLowerCase();
   if (/thần tài|ban thần tài|tài địa|di lặc|quan lộc/.test(n)) return 'Thần Tài';
@@ -185,7 +185,7 @@ async function logSyncEnd(id, { status, recordsCreated, errorMessage }) {
         campaign_name: campaign,
         adset_name: r.adset_name || null,
         ad_name: r.ad_name || null,
-        brand: detectBrand(campaign),
+        brand: brandKeToan(campaign),   // app Kế toán đọc cột này
         product: detectProduct(campaign),
         reach: Math.round(Number(r.reach) || 0),
         impressions: Math.round(Number(r.impressions) || 0),

@@ -9,7 +9,7 @@ const THUE_SUAT = process.env.THUE_SUAT ? Number(process.env.THUE_SUAT) : 0.10;
 // Chạy: THANG=2026-11 node scripts/chot-ads-thang.js   (bỏ THANG = tháng trước theo giờ VN)   KHO=1 : chỉ in, không ghi.
 // Mỗi lượt XOÁ rồi ghi lại trọn tháng + 1 tin ở ads_2app_tin (tam / da_chot; tháng đã có số trước đó -> da_sua).
 const fs = require('fs'), path = require('path');
-const { detectBrand, laTuyenDung } = require('./lib/meta-brand.js');
+const { detectBrand, brandKeToan, laTuyenDung } = require('./lib/meta-brand.js');
 const V = 'v21.0', SB = 'https://bcrpxfvvjsjpvbksqzls.supabase.co';
 const tep = (() => { try { return fs.readFileSync(path.join(__dirname, '..', 'supabase-keys.local.txt'), 'utf8'); } catch (e) { return ''; } })();
 const TOKEN = process.env.META_ACCESS_TOKEN || (tep.match(/META_ACCESS_TOKEN(?:_NEW)?\s*[:=]\s*(EA[A-Za-z0-9]+)/) || [])[1];
@@ -41,8 +41,10 @@ const tien = n => Math.round(n).toLocaleString('vi-VN');
     const acc = await tatCa(`https://graph.facebook.com/${V}/${a.id}/insights?level=account&fields=spend&time_range=${tr}`);
     const chiTk = acc.reduce((s, r) => s + Number(r.spend || 0), 0);
     const cd = await tatCa(`https://graph.facebook.com/${V}/${a.id}/insights?level=campaign&fields=campaign_name,spend&time_range=${tr}&limit=500`);
-    const theoTh = {}, tenTd = [];   // tenTd: chiến dịch tuyển dụng (Kế toán đưa vào chi phí tuyển dụng, cần biết cho cơ sở nào -> ghi tên vào ghi_chu)
-    cd.forEach(r => { const td = laTuyenDung(r.campaign_name), th = td ? 'Tuyển dụng' : detectBrand(r.campaign_name);
+    const theoTh = {}, tenTd = []; let chiHd = 0;   // chiHd: phần Hoàng Dương / Mingying nằm trong CT, ghi rõ ở ghi_chu
+    // tenTd: chiến dịch tuyển dụng (Kế toán đưa vào chi phí tuyển dụng, cần biết cho cơ sở nào -> ghi tên vào ghi_chu)
+    cd.forEach(r => { const td = laTuyenDung(r.campaign_name), th = td ? 'Tuyển dụng' : brandKeToan(r.campaign_name);
+      if (!td && detectBrand(r.campaign_name) === 'HD') chiHd += Number(r.spend || 0);
       if (td && Number(r.spend) > 0) tenTd.push(`${r.campaign_name} ${tien(Number(r.spend))}`);
       theoTh[th] = (theoTh[th] || 0) + Number(r.spend || 0); });
     const congCd = Object.values(theoTh).reduce((s, x) => s + x, 0);
@@ -57,6 +59,7 @@ const tien = n => Math.round(n).toLocaleString('vi-VN');
         ghi_chu: vatTk == null ? `VAT ${THUE_SUAT * 100}% = thuế suất in trên biên lai Meta (đã đối chiếu biên lai T11: tổng phí khớp Ads Manager, lệch 0,01%)`
           : `VAT theo biên lai Meta cả tháng của tài khoản (${tien(vatTk)}), chia theo tỉ lệ chi tiêu thương hiệu` });
       if (th === 'TTV') dong[dong.length - 1].ghi_chu += ' · TTV = Tự Tại Viên (gồm page Nến Bơ, Shopee Tự Tại Viên): thương hiệu riêng, không có chi nhánh Kiot';
+      if (th === 'CT' && chiHd > 0) dong[dong.length - 1].ghi_chu += ` · Trong đó Hoàng Dương / Ming Ying ${tien(chiHd)} (app MKT tách thương hiệu riêng từ 28/12/2026, Kế toán vẫn tính Chánh Tâm)`;
       if (th === 'Tuyển dụng' && tenTd.length) dong[dong.length - 1].ghi_chu += ' · Chiến dịch: ' + tenTd.join('; ');
     });
   }

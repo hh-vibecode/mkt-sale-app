@@ -475,6 +475,12 @@ a.cv-lk:hover{color:var(--accent);text-decoration:underline}
 [style*="display:grid"]>.tbl-card+.tbl-card,[style*="display: grid"]>.tbl-card+.tbl-card,.charts-2col-grid>.tbl-card+.tbl-card,[style*="display:flex"]:not([style*="column"])>.tbl-card+.tbl-card{margin-top:0}
 .rpt-ms>summary{list-style:none}.rpt-ms>summary::-webkit-details-marker{display:none}
 .rpt-ms label:hover{background:var(--bg2)}
+/* CHUYỂN ĐỘNG (28/12/2026) -- phần còn lại ở khối JS "CHUYỂN ĐỘNG GIAO DIỆN". Chỉ dùng opacity / translate / scale cho nhẹ máy. */
+button{transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s,scale .12s}
+button:not(:disabled):active,.nav-item:active,.sb-admin-btn:active,.cv-chip:active{scale:.96}
+.sb-admin-menu.open{animation:cdXo .2s cubic-bezier(.22,1,.36,1)}
+@keyframes cdXo{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.sb-admin-menu.open{animation:none}button:not(:disabled):active,.nav-item:active,.sb-admin-btn:active,.cv-chip:active{scale:none}}
 </style>
 </head>
 <body>
@@ -871,7 +877,8 @@ function dashPhamViDayDu(loai){
 // brand nữa, vd chị lệ chánh tâm thì chỉ nhìn sale cũ vs sale kiot của chánh tâm thôi, vân ngọc sẽ nhìn thấy khách lẻ của hiền thuỷ, tự tại
 // viên vs shidai"): tài khoản được tick ÍT NHẤT 1 Sale của thương hiệu -> thấy khách Sale cũ / Sale Kiot của thương hiệu đó.
 // Khách chưa rõ thương hiệu -> ai xem Lẻ cũng thấy (không để rơi mất). SỈ không chia brand (anh: "cứ khách sỉ là nhìn thấy hết").
-const RPT_SL_SALE_BRAND_PV={CT:['Phạm Thị Lệ','Đinh Ngọc Diệp','Nguyễn Đức Anh Tuấn'],
+// HD (Hoàng Dương / Ming Ying, tách khỏi Chánh Tâm 28/12/2026): vẫn do đội Sale Chánh Tâm phụ trách -> cùng danh sách với CT.
+const RPT_SL_SALE_BRAND_PV={CT:['Phạm Thị Lệ','Đinh Ngọc Diệp','Nguyễn Đức Anh Tuấn'],HD:['Phạm Thị Lệ','Đinh Ngọc Diệp','Nguyễn Đức Anh Tuấn'],
   HT:['Trịnh Lê Vân Ngọc'],TTV:['Trịnh Lê Vân Ngọc'],Shidai:['Trịnh Lê Vân Ngọc']};
 function dashSeeBrandLe(brand){
   const b=brand==='SD'?'Shidai':brand,ds=RPT_SL_SALE_BRAND_PV[b];
@@ -1052,9 +1059,9 @@ function modInRange(mod,dateStr){
   return true;
 }
 // Tiêu đề module + bộ lọc ngày trên CÙNG MỘT HÀNG, lọc đẩy sang phải.
-// ── LỌC THEO BRAND (Chánh Tâm / Hiền Thuỷ / Shidai / Tự Tại Viên) ──
+// ── LỌC THEO BRAND (Chánh Tâm / Hiền Thuỷ / Shidai / Tự Tại Viên / Hoàng Dương) ──
 // Giữ trong bộ nhớ phiên như bộ lọc ngày, mỗi trang một lựa chọn riêng; mở lại app là về "tất cả".
-const RPT_BRANDS=[['CT','Chánh Tâm'],['HT','Hiền Thuỷ'],['Shidai','Shidai'],['TTV','Tự Tại Viên']];
+const RPT_BRANDS=[['CT','Chánh Tâm'],['HT','Hiền Thuỷ'],['Shidai','Shidai'],['TTV','Tự Tại Viên'],['HD','Hoàng Dương']];
 const rptBrands={};
 function rptBrand(mod){return rptBrands[mod]||'';}
 function rptSetBrand(mod,v,cb){rptBrands[mod]=v||'';window._kiotOrdByCode=null;if(typeof rptSlXoaCache==="function")rptSlXoaCache();if(typeof window[cb]==='function')window[cb]();}
@@ -1141,6 +1148,7 @@ function modDateBar(mod,cb){
 }
 
 function switchPage(p){
+  const doiTrang=window._trangHienTai!==p;
   // Chặn cả khi gõ tay vào console / link cũ: không có quyền thì không mở trang.
   if(window._trangHienTai!==p){
     window._trangHienTai=p;
@@ -1171,6 +1179,7 @@ function switchPage(p){
   if(p==='report-tonghop')renderReportTongHop();
   if(p==='report-mkt')renderReportMkt();
   if(p==='congviec')renderCongViec();
+  if(doiTrang)try{cdTrang(p);}catch(e){}
 }
 
 // ── Load ──
@@ -1821,7 +1830,7 @@ function mktMetricsForRange(fromStr,toStr,brSel){
   const kpi=calcKPI(adRows);
   const saleFiltered=filterSaleRows(fromStr,toStr);
   const saleStats=calcSaleStats(saleFiltered);
-  const brands=[['CT','Chánh Tâm'],['HT','Hiền Thuỷ'],['Shidai','Shidai'],['TTV','Tự Tại Viên']];
+  const brands=RPT_BRANDS;
   const byBrand={};
   brands.forEach(([k,label])=>{
     const le=saleStats?saleStats.byBrand[k].revenue:0;
@@ -1844,6 +1853,7 @@ function mktMetricsForRange(fromStr,toStr,brSel){
   const siTiemByNum=new Set();
   (saleSiRows||[]).filter(r=>(r[COL_SI.SOURCE]||'').trim().toLowerCase()==='online'&&isTiemSiRow(r)).forEach(r=>{const n=numOnly(r[COL_SI.LEAD_ID]);if(n)siTiemByNum.add(n);});
   const brandTextSa=s=>{const n=(s||'').toString();
+    if(RPT_RE_HD.test(n))return'HD';
     if(/tự tại viên|tu tai vien|nến bơ|nen bo/i.test(n))return'TTV';
     if(/hiền th|hien th|\bHT\b/i.test(n))return'HT';
     if(/shidai|thời đại|thoi dai/i.test(n))return'Shidai';
@@ -1894,6 +1904,7 @@ function dgQualityMetricsForRange(fromStr,toStr,brSel){
   const bl=v=>!(v||'').toString().trim();
   const adCampMap=buildAdCampMap();
   const brandText=s=>{const n=(s||'').toString();
+    if(RPT_RE_HD.test(n))return'HD';
     if(/tự tại viên|tu tai vien|nến bơ|nen bo/i.test(n))return'TTV';
     if(/hiền th|hien th|\bHT\b/i.test(n))return'HT';
     if(/shidai|thời đại|thoi dai/i.test(n))return'Shidai';
@@ -1977,7 +1988,12 @@ function curPeriodLabel(){
 // .CT/.TTV cứng. Giờ chỉ cần thêm 1 dòng vào BRAND_LIST, mọi nơi khác tự động nhận diện vì đều lặp qua mảng
 // này thay vì gọi tên field cố định. matchCampaign = khớp tên chiến dịch MKT (Ads); matchText = khớp text
 // Kênh/Sản phẩm bên CRM Sale Online (2 nguồn text khác nhau nên vẫn giữ 2 regex riêng cho chính xác).
+// HOÀNG DƯƠNG / MING YING (HD) = thương hiệu RIÊNG từ 28/12/2026 (anh Hải: "tách hoàng dương mingying ra brand riêng"; trước đó tính vào Chánh Tâm).
+// Không có chi nhánh trên Kiot -> doanh thu theo page / kênh như Tự Tại Viên. Xếp ĐẦU danh sách để tên có cả "Chánh Tâm" vẫn về HD.
+const RPT_RE_HD=/ming\s*y[io]ng|hoàng dương|hoang duong/i;
+const RPT_SHOP_HD=new Set(['1329071685','1329078225']);   // shop Pancake: TikTok + Facebook
 const BRAND_LIST=[
+  {key:'HD',label:'Hoàng Dương',abbr:'HD',color:'#ec4899',icon:'',matchCampaign:RPT_RE_HD,matchText:RPT_RE_HD},
   {key:'TTV',label:'Tự Tại Viên',abbr:'TTV',color:'#0abf7a',icon:'',matchCampaign:/tự tại viên|tu tai vien|nến bơ|nen bo/i,matchText:/tự tại viên|tu tai vien|nến bơ|nen bo/i},
   {key:'HT',label:'Hiền Thuỷ',abbr:'HT',color:'#f59e0b',icon:'',matchCampaign:/^HT[\s\-–]|^HT$|hiền thu[ỷy]|hiến thu[ỷy]|hien thuy/i,matchText:/hiền th|hien th|\bHT\b/i},
   {key:'Shidai',label:'Shidai',abbr:'SD',color:'#8b5cf6',icon:'',matchCampaign:/shidai/i,matchText:/shidai|thời đại|thoi dai/i},
@@ -2089,6 +2105,7 @@ function chip(txt,bg,fg){return`<span style="display:inline-block;padding:3px 10
 function onlineBrand(camp){
   const n=(camp||'').trim();
   if(camp==='ID chưa khớp chiến dịch'||camp==='Data chưa phân loại')return'Other';
+  if(RPT_RE_HD.test(n))return'HD';
   if(/tự tại viên|tu tai vien|nến bơ|nen bo/i.test(n))return'TTV';
   if(/^HT[\s\-–]|hiền thu[ỷy]|hien thuy/i.test(n))return'HT';
   if(/shidai/i.test(n))return'Shidai';
@@ -2176,7 +2193,7 @@ function buildOnlineCampTable(){
   (saleSiCrmRows||[]).filter(r=>vndNum(r[COL_SICRM.CLOSE_VALUE])>0&&inR(parseDate(r[COL_SICRM.CLOSE_DATE]))).forEach(r=>{
     const adId=(r[COL_SICRM.AD_ID]||'').trim();const camp=adId&&adCampMap[adId]?adCampMap[adId]:null;if(camp)addRev(camp,vndNum(r[COL_SICRM.CLOSE_VALUE]));});
   // Phân nhóm chiến dịch theo thương hiệu
-  const BRANDS=[['CT','Chánh Tâm','#2563eb'],['HT','Hiền Thuỷ','#ca8a04'],['Shidai','Shidai','#7c3aed'],['TTV','Tự Tại Viên','#0abf7a'],['Other','Chưa phân loại / chưa khớp','#64748b']];
+  const BRANDS=[['CT','Chánh Tâm','#2563eb'],['HT','Hiền Thuỷ','#ca8a04'],['Shidai','Shidai','#7c3aed'],['TTV','Tự Tại Viên','#0abf7a'],['HD','Hoàng Dương','#ec4899'],['Other','Chưa phân loại / chưa khớp','#64748b']];
   const grpRank=n=>n==='Data chưa phân loại'?2:(n==='ID chưa khớp chiến dịch'?1:0);
   const sumOf=list=>list.reduce((a,[,s])=>({tiem:a.tiem+s.tiem,dat:a.dat+s.dat,le:a.le+s.le,si:a.si+s.si,chot:a.chot+s.chot,moi:a.moi+s.moi,cu:a.cu+s.cu,total:a.total+s.total,rev:a.rev+s.rev}),{tiem:0,dat:0,le:0,si:0,chot:0,moi:0,cu:0,total:0,rev:0});
   const cell=(v,color)=>`<td style="padding:9px 14px;text-align:center;font-size:13px;font-weight:700;color:${v>0?color:'var(--muted)'}">${v||'—'}</td>`;
@@ -2596,7 +2613,7 @@ const CRM_PIPELINE_CARD_CAP=40; // tránh render vài nghìn card 1 lúc gây tr
 // thô từ Pancake (thay cho sheet "DataHub" cũ Sale từng copy tay) -- khác với bảng `leads` bên dưới (lead
 // CRM Sale Online, vẫn nạp thủ công, CHƯA nối Pancake). Tạm thời chỉ lấy đơn từ 1/6/2026 trở đi (yêu cầu user).
 // MKT (Meta Ads) vẫn là nguồn tự động khác, xem project_mkt-meta-api-sync.
-const DH_BRAND_LABEL={CT:'Chánh Tâm',HT:'Hiền Thuỷ',Shidai:'Shidai',TTV:'Tự Tại Viên',Other:'Khác'};
+const DH_BRAND_LABEL={CT:'Chánh Tâm',HT:'Hiền Thuỷ',Shidai:'Shidai',TTV:'Tự Tại Viên',HD:'Hoàng Dương',Other:'Khác'};
 // Pancake gắn nhiều tag/dòng (LEAD ĐẶT, KH Lẻ, KH Sỉ, LEAD TIỀM NĂNG...) -- chỉ dòng có tag CHỐT ĐƠN
 // mới là đơn hàng thật, còn lại là data thô (lead/khách chưa chốt), không được tính vào KPI "đơn".
 function dhIsOrder(o){return!dhHuy(o)&&(o.customer_tags||'').toUpperCase().includes('CHỐT ĐƠN');}
@@ -2616,7 +2633,8 @@ async function dhLoadOrders(force){
   if(dhLoaded&&!force)return;
   // chỉ lấy cột thật sự dùng -- select=* kéo thêm address/ward/district/created_at... ~0,55 MB thừa
   const Q='select=id,system_id,shop_id,shop_name,brand,order_id,order_date,customer_status,customer_tags,customer_name,phone,province,district,ward,address,source,internal_note,staff_name,ad_id,order_status,conversation_id,page_id,last_chat_at&order=order_date.desc,system_id.desc';
-  const chuan=a=>{a.forEach(o=>{if((String(o.shop_id)==='1329071685'||String(o.shop_id)==='1329078225')||o.brand==='Other')o.brand='CT';});return a;};
+  // Shop Hoàng Dương / Ming Ying -> brand HD (28/12/2026, trước gom về CT). Dữ liệu cũ lưu 'Other' -> CT.
+  const chuan=a=>{a.forEach(o=>{if(RPT_SHOP_HD.has(String(o.shop_id)))o.brand='HD';else if(o.brand==='Other')o.brand='CT';});return a;};
   return tai2Chung('dh',force,async()=>{
   const doi=tai2DoiMoi('dh');
   if(force||dhLoaded){const all=chuan(await sbFetchAll('datahub_orders',Q));if(_tai2.doi.dh!==doi)return;dhOrders=all;dhLoaded=true;return;}
@@ -2626,10 +2644,6 @@ async function dhLoadOrders(force){
   dhOrders=moi;dhLoaded=true;
   tai2Ngam('dh',()=>sbFetchAll('datahub_orders',Q+'&or=(order_date.lt.'+m+',order_date.is.null)'),rows=>{dhOrders=tai2Ghep(dhOrders,chuan(rows),o=>o.id);},()=>{dhLoaded=false;},doi);
   });
-  // CHỈ CÓ 4 BRAND. Shop Hoàng Dương | Ming Ying là kênh TikTok của Chánh Tâm -> gom về CT.
-  // Chuẩn hoá ngay lúc nạp để dữ liệu cũ (đang lưu brand 'Other') cũng đúng, không phải chờ crawl lại.
-  dhOrders.forEach(o=>{if((String(o.shop_id)==='1329071685'||String(o.shop_id)==='1329078225')||o.brand==='Other')o.brand='CT';});
-  dhLoaded=true;
 }
 function dhFilteredOrders(){
   const brand=document.getElementById('dhBrandFilter')?.value||'all';
@@ -3139,7 +3153,8 @@ function dhManualForm(){
 // giới thiệu, bỏ trống...) thì mặc định là SHIDAI -- Sỉ chỉ bán dưới brand này (chốt 23/9/2026).
 function dhManualBrand(kenh,loai){
   const k=(kenh||'').toLowerCase();
-  if(/chánh tâm|chanh tam|ming ying|hoàng dương/.test(k))return'CT';
+  if(RPT_RE_HD.test(k))return'HD';
+  if(/chánh tâm|chanh tam/.test(k))return'CT';
   if(/hiền thu|hien thu/.test(k))return'HT';
   if(/shidai|thời đại|thoi dai/.test(k))return'Shidai';
   if(/nến bơ|nen bo|tự tại|tu tai/.test(k))return'TTV';
@@ -6068,7 +6083,7 @@ async function mktLoadSpend(force){
     ctr:x.n?x.ctr/x.n:0,cpc:x.n?x.cpc/x.n:0}));
   mktLoaded=true;
 }
-const RPT_MKT_BRANDS=[['HT','Hiền Thuỷ','#f59e0b'],['Shidai','Shidai','#8b5cf6'],['CT','Chánh Tâm','#3b82f6'],['TTV','Tự Tại Viên','#0abf7a']];
+const RPT_MKT_BRANDS=[['HT','Hiền Thuỷ','#f59e0b'],['Shidai','Shidai','#8b5cf6'],['CT','Chánh Tâm','#3b82f6'],['TTV','Tự Tại Viên','#0abf7a'],['HD','Hoàng Dương','#ec4899']];
 function rptMktInRange(d){return modInRange('mkt',String(d||'').slice(0,10));}
 // Chiến dịch TUYỂN DỤNG không phải chi phí bán hàng -> không tính vào chi phí ads của báo cáo MKT
 // (người dùng chốt 22/9/2026). Vẫn nằm trong Meta, chỉ là không đưa vào ADS/DS và CP/mess.
@@ -6963,7 +6978,7 @@ function rptSlSaleSiTuSaleLe(r){
 const RPT_SL_SALE_CT_MAC_DINH='Phạm Thị Lệ';
 const RPT_SL_SALE_CT_CHINH=['Nguyễn Đức Anh Tuấn','Đinh Ngọc Diệp'];
 function rptSlSaleChanhTam(r,pc){
-  if(r.vangLai||rptSlBrandCua(r)!=='CT')return;
+  if(r.vangLai||!['CT','HD'].includes(rptSlBrandCua(r)))return;   // HD: thương hiệu riêng nhưng vẫn đội Sale Chánh Tâm (28/12/2026)
   const chuan=t=>String(t||'').normalize('NFC').replace(/\s+/g,' ').trim();
   const ns=saleNhanSuDS(),tim=t=>ns.find(x=>chuan(x.ten)===chuan(t));
   const chinh=t=>{const x=tim(t);return x&&x.dang_lam!==false&&RPT_SL_SALE_CT_CHINH.some(c=>chuan(c)===chuan(t))?String(x.ten).trim():'';};
@@ -8466,10 +8481,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='28/12 09:37';
+const APP_VERSION='28/12 09:43';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=646;
+const APP_BAN=647;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -8859,7 +8874,7 @@ const LOGIC_XU_LY=[
   ['Đơn 0đ','Không tính là phát sinh, không kéo khách vào kỳ lọc','1/10'],
   ['Khách vãng lai','Phiếu Kiot không mã khách, có dấu vết tiền → 1 dòng "Khách vãng lai" mỗi báo cáo (Offline · Kiot)','8/10'],
   ['Khoảng thời gian','Lẻ từ 1/6/2026 · Sỉ lấy toàn bộ lịch sử · bộ lọc "Tất cả" = cả năm 2026','2/10'],
-  ['Thương hiệu của doanh thu Sale','Chia TỪNG ĐƠN theo chi nhánh Kiot bán ra đơn (Đồ thờ Hiền Thủy → Hiền Thuỷ, Đồ Thờ Chánh Tâm → Chánh Tâm, Tổng kho sỉ Shidai → Shidai), áp cả Lẻ, Sỉ, khách Online lẫn Offline. Riêng Tự Tại Viên (không có chi nhánh Kiot) theo page / kênh. Khách chưa có đơn: theo page / kênh, Sỉ chưa có = Shidai. Thẻ Doanh thu theo thương hiệu, ô lọc thương hiệu và ô Brand trong hồ sơ dùng chung luật này. Báo cáo MKT vẫn theo page quảng cáo','26/10'],
+  ['Thương hiệu của doanh thu Sale','Chia TỪNG ĐƠN theo chi nhánh Kiot bán ra đơn (Đồ thờ Hiền Thủy → Hiền Thuỷ, Đồ Thờ Chánh Tâm → Chánh Tâm, Tổng kho sỉ Shidai → Shidai), áp cả Lẻ, Sỉ, khách Online lẫn Offline. Riêng Tự Tại Viên và Hoàng Dương / Ming Ying (không có chi nhánh Kiot) theo page / kênh. Hoàng Dương là thương hiệu riêng từ 28/12/2026, trước tính vào Chánh Tâm. Khách chưa có đơn: theo page / kênh, Sỉ chưa có = Shidai. Thẻ Doanh thu theo thương hiệu, ô lọc thương hiệu và ô Brand trong hồ sơ dùng chung luật này. Báo cáo MKT vẫn theo page quảng cáo','26/10'],
   ['Trả hàng','App CHƯA trừ phiếu trả hàng Kiot ("Doanh thu thuần" trên Kiot có trừ) — chờ anh quyết','19/10'],
   ['So với Kiot Tổng quan','Kiot doanh thu thuần = hoá đơn, theo ngày xuất HĐ, trừ trả hàng; app = đơn đặt hàng theo ngày tạo đơn. Đối chiếu đúng ở Data Hub › Đối soát (so với đơn đặt hàng + HĐ bán thẳng)','19/10']]],
  ['Sỉ / Lẻ · Online / Offline',[
@@ -8888,7 +8903,7 @@ const LOGIC_XU_LY=[
   ['Sale đã nghỉ','Khách thuộc người nhận bàn giao','—'],
   ['Khách không có Sale / không xác định','Trống hoặc tài khoản chung (Sales Admin, PANCAKE THT HOLDING…) → Sale phụ trách thương hiệu: Lẻ CT = Phạm Thị Lệ · Lẻ Shidai / Hiền Thuỷ / Tự Tại Viên = Trịnh Lê Vân Ngọc · Sỉ mọi thương hiệu = Nguyễn Khánh Nguyên. Mọi kênh, mọi ngày; Sale cũ / nhân viên Kiot có tên giữ nguyên; gán tay vẫn thắng; Khách vãng lai không có Sale','14/10 · 15/10 · 24/10'],
   ['Sale Chánh Tâm','Mọi khách Lẻ thương hiệu CT (online mọi page / TikTok / Zalo + khách Kiot nạp lên). Sale cũ / Sale Kiot / Sale khác giữ nguyên. Khách đang đứng tên Phạm Thị Lệ hoặc trống: Sale chính Nguyễn Đức Anh Tuấn / Đinh Ngọc Diệp nếu phụ trách Pancake / có bán phiếu Kiot (nhiều tiền nhất) / đứng tên dòng nhập tay; không xác định được → Phạm Thị Lệ (quản lý, tự xếp lại). Gán tay vẫn thắng','23/10 · 24/10'],
-  ['Phạm vi xem Sale cũ / Sale Kiot','Khách đứng tên người không có trong app. Lẻ: chia theo thương hiệu — tài khoản tick Sale Chánh Tâm (Lệ / Diệp / Tuấn) thấy khách CT, tick Vân Ngọc thấy khách Hiền Thuỷ / Tự Tại Viên / Shidai; chưa rõ thương hiệu thì ai xem Lẻ cũng thấy. Sỉ: ai xem Sỉ cũng thấy hết, không chia thương hiệu','30/9 · 24/10'],
+  ['Phạm vi xem Sale cũ / Sale Kiot','Khách đứng tên người không có trong app. Lẻ: chia theo thương hiệu — tài khoản tick Sale Chánh Tâm (Lệ / Diệp / Tuấn) thấy khách CT + Hoàng Dương, tick Vân Ngọc thấy khách Hiền Thuỷ / Tự Tại Viên / Shidai; chưa rõ thương hiệu thì ai xem Lẻ cũng thấy. Sỉ: ai xem Sỉ cũng thấy hết, không chia thương hiệu','30/9 · 24/10'],
   ['Đổi Sale phụ trách','Mọi tài khoản đổi được (bảng Master, hồ sơ, đổi hàng loạt)','24/10'],
   ['Tên Admin','Không hiện tên thật, hiện "Admin"','5/10']]],
  ['Phân loại & Daily Task',[
@@ -9715,7 +9730,7 @@ function rptMktKhachAd(a){
 const RPT_SL_SHOP_CODE={
   1022031789:'CT',  1943057093:'CT2', 100965386:'CT3', 1021966905:'CT4',
   1943096391:'HT',  715061393:'HT2',  408077426:'HT3',
-  1943052948:'SD',  408040224:'TTV',  1329071685:'CTT',  1329078225:'CTM',  // Hoàng Dương/Ming Ying = TikTok (CTT) + Facebook (CTM, 14/12/2026) của Chánh Tâm
+  1943052948:'SD',  408040224:'TTV',  1329071685:'CTT',  1329078225:'CTM',  // Hoàng Dương/Ming Ying (brand HD từ 28/12/2026) = TikTok (CTT) + Facebook (CTM). Mã GIỮ NGUYÊN để Lead ID cũ không đổi
 };
 function rptSlShopCode(o){return RPT_SL_SHOP_CODE[o.shop_id]||((o.brand||'XX')+String(o.shop_id||'').slice(-4));}
 // Chuẩn hoá tên kênh -- thay cho bảng quy đổi tay "8.NGUONDL" của sheet cũ. Nguồn Pancake dạng
@@ -9724,7 +9739,7 @@ function rptSlShopCode(o){return RPT_SL_SHOP_CODE[o.shop_id]||((o.brand||'XX')+S
 // Nên không cắt cứng theo dấu "/" mà nhận diện nền tảng; page id bắt đầu "ttm_" là TikTok Shop.
 const RPT_SL_PLATFORMS=['Facebook','TikTok','Instagram','Zalo','Shopee','Lazada','Website'];
 // Vài shop nằm trong brand lớn nhưng là KÊNH RIÊNG, phải gọi đúng tên để đọc báo cáo không nhầm:
-// shop TikTok "Hoàng Dương | Ming Ying" thuộc brand Chánh Tâm, trước đây hiện chung "TikTok Chánh Tâm"
+// shop TikTok "Hoàng Dương | Ming Ying" (brand HD), trước đây hiện chung "TikTok Chánh Tâm"
 // với shop "Đồ Thờ Nhập Khẩu Chánh Tâm" -> nhìn ra 2 dòng cùng tên.
 const RPT_SL_KENH_SHOP={'1329071685':'Hoàng Dương','1329078225':'Hoàng Dương'};
 function rptSlKenh(o){
@@ -9807,7 +9822,7 @@ const RPT_SL_STATUS_COLOR={'Chốt đơn':'var(--green)','Bàn giao':'var(--teal
 // Lọc theo khoảng ngày RIÊNG của báo cáo Sale Lẻ (mặc định hôm qua -> hôm nay). Lọc theo NGÀY TẠO
 // khách; chọn "Tất cả" trên thanh lọc để xem toàn bộ.
 // ── BỘ LỌC CHUNG cho Master + CRM ──
-// Chỉ có 4 brand (CT / HT / Shidai / TTV); shop TikTok Hoàng Dương đã gom về CT lúc nạp dữ liệu.
+// 5 brand: CT / HT / Shidai / TTV / HD (Hoàng Dương / Ming Ying, tách khỏi CT 28/12/2026).
 // BỘ LỌC CHỌN NHIỀU (anh Hải 02/10/2026): mọi dropdown lọc của Sỉ / Lẻ (trừ ngày) tích được nhiều mục.
 // Lưu dạng mảng; rptSlF trả '' khi không chọn gì (= tất cả), còn lại trả mảng các mục đã tích.
 function rptSlFArr(tab,k){const v=(window['_rptSlF_'+rptSlType()+tab]||{})[k];return Array.isArray(v)?v:(v?[v]:[]);}
@@ -9821,7 +9836,8 @@ function rptSlToggleF(tab,k,i,on){
 function rptSlMsCanh(el){const h=el&&el.querySelector('.rpt-ms-hop');if(!h)return;h.style.left='0';h.style.right='auto';
   const r=h.getBoundingClientRect();if(r.right>window.innerWidth-8){h.style.left='auto';h.style.right='0';}}
 function rptSlMsToggle(el,key){
-  if(el.open){window._rptSlMoLoc=key;rptSlMsCanh(el);document.querySelectorAll('.rpt-ms[open]').forEach(d=>{if(d!==el)d.open=false;});}
+  if(el.open){if(window._rptSlMoLoc!==key&&!cdTat())cdChay(el.querySelector('.rpt-ms-hop'),[{opacity:0,translate:'0 -6px'},{opacity:1,translate:'0 0'}],160);
+    window._rptSlMoLoc=key;rptSlMsCanh(el);document.querySelectorAll('.rpt-ms[open]').forEach(d=>{if(d!==el)d.open=false;});}
   else if(window._rptSlMoLoc===key)window._rptSlMoLoc=null;
 }
 document.addEventListener('click',e=>{
@@ -11343,6 +11359,7 @@ function rptSlEmptyHtml(coFilter){
 // So BỎ DẤU (14/10/2026): chi nhánh Kiot ghi "Đồ thờ Hiền Thủy" (ủ), kênh ghi "Facebook Hiền Thuỷ" (uỷ) -- so có dấu thì trượt chi nhánh.
 function rptSlBrandDon(o){
   const k=rptSlBoDau(o&&o.sale_channel),b=rptSlBoDau(o&&o.branch_name);
+  if(RPT_RE_HD.test(k))return 'HD';
   if(/nen bo|tu tai vien|\bttv\b/.test(k))return 'TTV';
   if(/shidai/.test(k))return 'Shidai';
   if(/hien thu/.test(k))return 'HT';
@@ -11376,6 +11393,7 @@ function rptSlTienTheoBrand(r){
 function rptSlBrandPhanBo(o,r){
   const bk=r&&r.brand==='SD'?'Shidai':(r&&r.brand);
   if(bk==='TTV'||/nen bo|tu tai vien|\bttv\b/.test(rptSlBoDau(o&&o.sale_channel)))return 'TTV';
+  if(bk==='HD'||RPT_RE_HD.test(rptSlBoDau(o&&o.sale_channel)))return 'HD';   // Hoàng Dương: không có chi nhánh Kiot, theo page / kênh (28/12/2026)
   const cn=rptSlBoDau(o&&o.branch_name);
   if(/hien thu/.test(cn))return 'HT';
   if(/chanh tam/.test(cn))return 'CT';
@@ -14600,7 +14618,115 @@ async function crmInlineSave(el){
   }
 }
 
+// ════════ CHUYỂN ĐỘNG GIAO DIỆN (28/12/2026, anh Hải: "cho nó mượt mà") — Monsieur Claude ════════
+// Popup / menu xổ / thông báo nằm ngay dưới <body> và được vẽ bằng innerHTML ở rất nhiều hàm -> KHÔNG sửa từng hàm: 1 bộ theo dõi nhìn lúc
+// khung chuyển từ ĐÓNG sang MỞ thì cho hiện lên, từ MỞ sang ĐÓNG thì để lại 1 "bóng" mờ dần (popup thật đã đóng ngay như cũ, code chạy
+// sau đó không phải chờ). Popup đang mở mà vẽ lại (tích ô, đổi tab, tải xong dữ liệu) thì KHÔNG chạy lại -> không nháy.
+// Máy bật "giảm chuyển động" (Windows / điện thoại) thì tắt hết. Popup mới dùng #qcModal hoặc crmModalShell là tự có, khỏi khai báo.
+const CD_EM='cubic-bezier(.22,1,.36,1)',CD_NAY='cubic-bezier(.34,1.45,.64,1)';
+const CD_MENU=new Set(['cvMenu','dmPop','crmNotePop','dtMenu']);
+function cdTat(){try{return typeof Element==='undefined'||!Element.prototype.animate||matchMedia('(prefers-reduced-motion:reduce)').matches;}catch(e){return true;}}
+function cdChay(el,khung,ms,em){if(!el||!el.animate)return null;try{return el.animate(khung,{duration:ms,easing:em||CD_EM});}catch(e){return null;}}
+function cdLop(m){const o=m&&m.firstElementChild;return o&&o.style&&o.style.position==='fixed'&&o.firstElementChild?o:null;}   // lớp phủ của popup
+function cdNganKeo(ov){return ov.style.justifyContent==='flex-end';}   // ngăn kéo trượt từ mép phải
+const _cd={mo:new WeakMap(),bong:null,bongLuc:0,cuon:new Map(),khongBong:false,daGo:false};
+function cdVao(m){
+  const ov=cdLop(m);
+  if(!ov){if(m.style.position==='fixed')cdChay(m,CD_MENU.has(m.id)?[{opacity:0,translate:'0 -6px',scale:'.98'},{opacity:1,translate:'0 0',scale:'1'}]
+    :[{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],CD_MENU.has(m.id)?150:260,CD_MENU.has(m.id)?CD_EM:CD_NAY);return;}
+  const p=ov.firstElementChild;_cd.daGo=false;
+  // popup này đóng, popup khác mở ngay sau: giữ nguyên nền tối, chỉ đổi nội dung (khỏi chớp nền)
+  if(_cd.bong&&Date.now()-_cd.bongLuc<60){_cd.bong.remove();_cd.bong=null;cdChay(p,[{opacity:.4,scale:'.99'},{opacity:1,scale:'1'}],160);return;}
+  cdChay(ov,[{opacity:0},{opacity:1}],160,'ease-out');
+  if(cdNganKeo(ov))cdChay(p,[{translate:'100% 0'},{translate:'0 0'}],300);
+  else cdChay(p,[{opacity:0,translate:'0 18px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}],260,CD_NAY);
+}
+function cdRa(nut,laLop){
+  if(_cd.khongBong){_cd.khongBong=false;return;}
+  if(!nut||nut.nodeType!==1||nut.getElementsByTagName('*').length>6000)return;   // danh sách quá dài: đóng thẳng, không vẽ lại
+  const g=document.createElement('div');g.className='cd-bong';g.setAttribute('aria-hidden','true');g.inert=true;g.style.pointerEvents='none';
+  nut.removeAttribute('id');nut.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));   // bóng không được trùng id với popup thật
+  g.appendChild(nut);document.body.appendChild(g);
+  if(laLop)_cd.cuon.forEach((y,el)=>{if(nut.contains(el))el.scrollTop=y;});   // đang cuộn tới đâu thì mờ dần ở đó
+  const het=()=>{g.remove();if(_cd.bong===g)_cd.bong=null;};
+  if(!laLop){cdChay(nut,[{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -4px'}],110,'ease-in');nut.style.opacity='0';setTimeout(het,110);return;}
+  _cd.bong=g;_cd.bongLuc=Date.now();
+  const p=nut.firstElementChild,a=nut.animate([{opacity:1},{opacity:0}],{duration:150,easing:'ease-in',fill:'forwards'});
+  if(p)p.animate(cdNganKeo(nut)?[{translate:'0 0'},{translate:'100% 0'}]:[{translate:'0 0',scale:'1'},{translate:'0 10px',scale:'.97'}],{duration:150,easing:'ease-in',fill:'forwards'});
+  a.onfinish=het;setTimeout(het,400);
+}
+// 1 khung dưới <body> vừa đổi: so trạng thái trước / sau
+function cdXet(m,goRa){
+  const mo=m.isConnected&&m.style.display!=='none'&&!!(cdLop(m)||m.style.position==='fixed'),truoc=!!_cd.mo.get(m);
+  if(mo===truoc)return;
+  _cd.mo.set(m,mo);
+  if(mo){cdVao(m);return;}
+  if(m.style.position==='fixed')cdRa(m.cloneNode(true),false);   // menu / thông báo
+  else if(goRa)cdRa(goRa,true);                                                  // popup bị xoá nội dung
+  else if(cdLop(m))cdRa(cdLop(m).cloneNode(true),true);                          // popup chỉ bị ẩn (crmModalShell) hoặc gỡ cả khung (cbPopup)
+  _cd.cuon.clear();
+}
+function cdKhoiDong(){
+  if(typeof MutationObserver==='undefined'||cdTat())return;
+  const cua=m=>m.nodeType===1&&m.id&&m.tagName==='DIV';
+  const trong=new MutationObserver(ds=>{const go=new Map();
+    ds.forEach(x=>{if(!go.has(x.target))go.set(x.target,null);
+      [...(x.removedNodes||[])].forEach(n=>{if(n.nodeType===1&&n.style&&n.style.position==='fixed')go.set(x.target,n);});});
+    go.forEach((n,m)=>{try{cdXet(m,n);}catch(e){}});});
+  const nhan=m=>{if(_cd.mo.has(m))return;_cd.mo.set(m,false);trong.observe(m,{childList:true,attributes:true,attributeFilter:['style']});};
+  new MutationObserver(ds=>ds.forEach(x=>{
+    [...x.addedNodes].forEach(n=>{if(cua(n)){nhan(n);try{cdXet(n);}catch(e){}}});
+    [...x.removedNodes].forEach(n=>{if(cua(n)&&_cd.mo.get(n)){try{cdXet(n);}catch(e){}}});
+  })).observe(document.body,{childList:true});
+  document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.nodeType===1&&t.closest&&t.closest('#qcModal'))_cd.cuon.set(t,t.scrollTop);},{capture:true,passive:true});
+  document.addEventListener('input',e=>{if(e.target&&e.target.closest&&!e.target.closest('.tab-page'))_cd.daGo=true;},true);
+  document.addEventListener('click',cdBamTab);
+  document.addEventListener('touchstart',cdChamDau,{passive:true});
+}
+// CHUYỂN TRANG: trang mới trượt nhẹ lên + hiện dần. Trang còn đang quay vòng tải thì lúc bảng về hiện dần thêm 1 lần.
+function cdTrang(p){
+  if(cdTat())return;const el=document.getElementById('page-'+p);if(!el)return;
+  const vao=()=>cdChay(el,[{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],240);
+  vao();if(_cd.cho){_cd.cho.disconnect();_cd.cho=null;}
+  if(!el.querySelector('.spin')||typeof MutationObserver==='undefined')return;
+  const o=_cd.cho=new MutationObserver(()=>{if(el.querySelector('.spin'))return;o.disconnect();if(_cd.cho===o)_cd.cho=null;if(el.classList.contains('active'))vao();});
+  o.observe(el,{childList:true});
+}
+// ĐỔI TAB trong trang / trong hồ sơ khách: nội dung mới hiện dần. Chỉ chạy khi BẤM tab, không chạy khi trang tự vẽ lại.
+function cdBamTab(ev){
+  const b=ev.target&&ev.target.closest&&ev.target.closest('[onclick]');
+  if(!b||!/(SetTab|CusTab|ThNhomMo|SetViewMode|DtChon)\(/.test(b.getAttribute('onclick')||''))return;
+  const el=document.querySelector('#qcModal .hs-giua')||(cdLop(document.getElementById('qcModal'))?null:document.querySelector('.tab-page.active'));
+  cdChay(el,[{opacity:.25,translate:'0 5px'},{opacity:1,translate:'0 0'}],200);
+}
+// VUỐT / KÉO POPUP bằng ngón tay (điện thoại, máy tính bảng): kéo phần đầu popup xuống thì popup đi theo tay; thả sớm -> nảy về chỗ cũ,
+// kéo đủ xa / vuốt nhanh -> đóng (đúng như bấm ra ngoài). Đã gõ gì trong popup thì chỉ nảy về, không đóng -> không mất chữ đang nhập.
+// Chuột KHÔNG kéo được: Sale hay bôi đen tên / SĐT ở đầu hồ sơ để chép.
+function cdChamDau(ev){
+  if(ev.touches.length!==1||!ev.target||!ev.target.closest||ev.target.closest('button,a,input,select,textarea,[contenteditable]'))return;
+  let ov=ev.target;while(ov&&ov!==document.body&&!(ov.style&&ov.style.position==='fixed'&&ov.parentNode&&ov.parentNode.parentNode===document.body))ov=ov.parentNode;
+  if(!ov||ov===document.body||!ov.firstElementChild||cdLop(ov.parentNode)!==ov)return;
+  const p=ov.firstElementChild,k=p.getBoundingClientRect(),t0=ev.touches[0];
+  if(!p.contains(ev.target)||t0.clientY-k.top>64)return;
+  const ngang=cdNganKeo(ov),x0=t0.clientX,y0=t0.clientY,luc=Date.now();let d=0,keo=false;
+  const di=e=>{const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0,v=ngang?dx:dy,kia=ngang?dy:dx;
+    if(!keo){if(Math.abs(v)<8&&Math.abs(kia)<8)return;if(Math.abs(kia)>Math.abs(v)||v<0){xong();return;}keo=true;}
+    e.preventDefault();d=v>0?v:v*.2;p.style.translate=ngang?d+'px 0':'0 '+d+'px';};
+  const xong=()=>{document.removeEventListener('touchmove',di);document.removeEventListener('touchend',tha);document.removeEventListener('touchcancel',huy);};
+  const ve=()=>{const tu=p.style.translate;p.style.translate='';if(tu)cdChay(p,[{translate:tu},{translate:'0 0'}],360,CD_NAY);};
+  const huy=()=>{xong();ve();};
+  const tha=()=>{xong();if(!keo)return;
+    const nhanh=d>40&&d/Math.max(1,Date.now()-luc)>.6;
+    if(_cd.daGo||!(d>130||nhanh)){ve();return;}
+    const het=ngang?'100vw 0':'0 100vh';
+    const a=p.animate([{translate:p.style.translate},{translate:het}],{duration:200,easing:'ease-in',fill:'forwards'});
+    ov.animate([{opacity:1},{opacity:0}],{duration:200,easing:'ease-in',fill:'forwards'});
+    a.onfinish=()=>{if(!ov.isConnected)return;_cd.khongBong=true;ov.click();setTimeout(()=>{_cd.khongBong=false;if(ov.isConnected&&cdLop(ov.parentNode)===ov&&ov.parentNode.style.display!=='none'){ov.getAnimations({subtree:true}).forEach(z=>z.cancel());ve();}},30);};};
+  document.addEventListener('touchmove',di,{passive:false});document.addEventListener('touchend',tha);document.addEventListener('touchcancel',huy);
+}
+
 window.onload=function(){
+  try{cdKhoiDong();}catch(e){}
   initAuth();
   if(!SB_BAT_BUOC_PHIEN||sbPhien())loadData();
 };
