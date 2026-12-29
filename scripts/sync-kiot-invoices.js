@@ -64,11 +64,13 @@ async function fetchInvoices(token, filter) {
 // Bắt buộc có includeCustomerGroup (lấy "Khách lẻ"/"Khách buôn") + includeTotal (lấy Tổng bán trừ trả lại).
 const phoneKeyOf = s => { const d = (s || '').toString().replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : null; };
 // Lượt nhanh: tải lại từng khách có hoá đơn / đơn đặt hàng vừa đổi (tối đa 80 khách / lượt), gộp vào danh sách khách để upsert.
-async function themKhachVuaGiaoDich(token, since, invoices, customers) {
+// donKho = đơn đặt hàng vừa đổi lấy từ kho chung (29/12/2026); null thì hỏi /orders như cũ.
+async function themKhachVuaGiaoDich(token, since, invoices, customers, donKho) {
   const headers = { Retailer: KIOT_RETAILER, Authorization: 'Bearer ' + token };
   const co = new Set(customers.map(c => c.code));
   const ma = new Set(invoices.map(i => i.customerCode).filter(Boolean));
-  try {
+  if (donKho) donKho.forEach(x => { if (x.du_lieu.customerCode) ma.add(x.du_lieu.customerCode); });
+  else try {
     const qs = new URLSearchParams({ pageSize: PAGE_SIZE, currentItem: 0, orderBy: 'modifiedDate', orderDirection: 'Desc', lastModifiedFrom: since });
     const r = await fetch(`https://public.kiotapi.com/orders?${qs}`, { headers });
     if (r.ok) ((await r.json()).data || []).forEach(o => { if (o.customerCode) ma.add(o.customerCode); });
@@ -119,6 +121,7 @@ function mapCustomer(c) {
     hd_ten: chu(c.nameEInvoice), hd_dia_chi: chu(c.addressEInvoice), hd_email: chu(c.emailEInvoice), hd_sdt: chu(c.contactNumberEInvoice),
   };
 }
+const { docKho, boBanCu } = require('./lib/kho-kiot.js');   // kho chung Kiot của app Vận hành đơn (29/12/2026), chỉ lượt 15 phút
 const { khuTrung } = require('./lib/khu-trung.js');   // bỏ dòng trùng khoá trước khi upsert
 async function upsertRows(table, rows, conflict) {
   rows = khuTrung(rows, (r) => String(conflict).split(',').map((k) => r[k.trim()]).join('|'));
@@ -213,7 +216,7 @@ async function logSyncEnd(id, { status, recordsCreated, errorMessage }) {
 }
 
 // Job so khớp (scripts/so-khop-kiot.js, 10/11/2026) dùng lại các hàm này; chạy thẳng file thì vẫn như cũ.
-module.exports = { mapInvoice, danhMucKenh, upsertRows };
+module.exports = { mapInvoice, danhMucKenh, upsertRows, getToken, fetchInvoices };
 if (require.main === module) (async () => {
   if (!CLIENT_ID || !CLIENT_SECRET || !SERVICE_ROLE_KEY) {
     console.error('Thiếu KIOT_CLIENT_ID / KIOT_CLIENT_SECRET / SUPABASE_SERVICE_ROLE_KEY');
@@ -234,10 +237,11 @@ if (require.main === module) (async () => {
       filter = { lastModifiedFrom: sinceKhach }; cheDo = 'nhanh: hoá đơn + khách sửa từ ' + sinceKhach + ' (giờ VN)';
     }
     console.log('Chế độ: ' + cheDo + (sinceKhach ? '' : ' · khách: toàn bộ'));
-    const [invoices, customers] = await Promise.all([fetchInvoices(token, filter), fetchCustomers(token, sinceKhach)]);
+    const [khoHd, khoDon] = sinceKhach ? await Promise.all(['hd', 'don'].map(l => docKho(SUPABASE_URL, SERVICE_ROLE_KEY, l, GIO_LUI))) : [null, null];
+    const [invoices, customers] = await Promise.all([khoHd ? khoHd.map(x => x.du_lieu) : fetchInvoices(token, filter), fetchCustomers(token, sinceKhach)]);
     // Nợ / cọc của khách đổi khi có phiếu mới nhưng Kiot CHƯA CHẮC đánh dấu khách "vừa sửa" -> lượt nhanh tải lại riêng các khách
     // có HOÁ ĐƠN hoặc ĐƠN ĐẶT HÀNG vừa đổi (app dùng nợ âm = đã cọc cho luật dấu vết tiền).
-    if (sinceKhach) await themKhachVuaGiaoDich(token, sinceKhach, invoices, customers);
+    if (sinceKhach) await themKhachVuaGiaoDich(token, sinceKhach, invoices, customers, khoDon);
     const phoneByCode = {};
     customers.forEach(c => { if (c.code && c.contactNumber) phoneByCode[c.code] = c.contactNumber; });
     // lượt nhanh chỉ có khách vừa sửa -> SĐT các khách khác đọc lại từ CSDL, KHÔNG để hoá đơn bị ghi đè SĐT trống
@@ -251,15 +255,17 @@ if (require.main === module) (async () => {
         (await res.json()).forEach(c => { if (c.phone) phoneByCode[c.code] = c.phone; });
       }
     }
-    const dm = await danhMucKenh(token);
-    const rows = invoices.map(i => mapInvoice(i, dm)).filter(r => r.purchase_date && r.purchase_date.slice(0, 10) >= MIN_PURCHASE_DATE);
+    // kho chung có sẵn tên kênh từng phiếu; thiếu tên nào thì mới hỏi danh mục kênh của Kiot
+    const dm = khoHd && khoHd.every(x => x.kenh_ten) ? khoHd.reduce((m, x) => { m[x.kenh_id ?? 0] = x.kenh_ten; return m; }, { 0: 'Bán trực tiếp' }) : await danhMucKenh(token);
+    const ghi = khoHd ? (await boBanCu(SUPABASE_URL, SERVICE_ROLE_KEY, 'kiot_invoices', 'updated_at', 'kiot_modified_date', khoHd)).map(x => x.du_lieu) : invoices;
+    const rows = ghi.map(i => mapInvoice(i, dm)).filter(r => r.purchase_date && r.purchase_date.slice(0, 10) >= MIN_PURCHASE_DATE);
     rows.forEach(r => { r.customer_phone = r.customer_code ? (phoneByCode[r.customer_code] || null) : null; });
     if (rows.length) await upsertRows('kiot_invoices', rows, 'id');
     const custRows = customers.map(mapCustomer).filter(c => c.code);
     if (custRows.length) await boKhachCuMaTaiCap(custRows);
     if (custRows.length) await upsertRows('kiot_customers', custRows, 'id');
     const le = custRows.filter(c => (c.customer_group || '').trim().toLowerCase() === 'khách lẻ').length;
-    console.log(`XONG. Hoá đơn: API trả ${invoices.length}, upsert ${rows.length} (từ ${MIN_PURCHASE_DATE}), ${rows.filter(r => r.customer_phone).length} có SĐT.`);
+    console.log(`XONG. Hoá đơn (${khoHd ? 'kho chung' : 'hỏi Kiot'}): đọc ${invoices.length}, upsert ${rows.length} (từ ${MIN_PURCHASE_DATE}), ${rows.filter(r => r.customer_phone).length} có SĐT.`);
     console.log(`      Khách hàng: upsert ${custRows.length} (${le} nhóm "Khách lẻ", ${custRows.filter(c => c.phone_key).length} có SĐT dùng để nối với Pancake).`);
     await logSyncEnd(logId, { status: 'success', recordsCreated: rows.length });
   } catch (e) {

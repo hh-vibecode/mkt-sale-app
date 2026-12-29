@@ -175,6 +175,19 @@ function mapOrder(o) {
   };
 }
 
+const { docKho, boBanCu } = require('./lib/kho-kiot.js');
+// Lượt 15 phút lấy đơn từ KHO CHUNG (29/12/2026, xem lib/kho-kiot.js): khỏi hỏi /orders + /orders/code từng đơn. null = kho không dùng được.
+// synced_at = LÚC KHO ĐỌC KIOT (app Vận hành đơn dùng cột này để biết bản nào đọc sau).
+async function donTuKho() {
+  const ds = await docKho(SUPABASE_URL, SERVICE_ROLE_KEY, 'don', GIO_LUI);
+  if (!ds) return null;
+  const rows = (await boBanCu(SUPABASE_URL, SERVICE_ROLE_KEY, 'kiot_orders', 'synced_at', 'modified_date', ds))
+    .map(x => ({ ...mapOrder(x.du_lieu), synced_at: x.doc_luc, sale_channel: x.kenh_ten || null, sale_channel_id: x.kenh_id ?? null }));
+  const thieuKenh = rows.filter(r => !r.sale_channel);   // kho không có tên kênh -> hỏi chi tiết riêng các đơn đó như cũ
+  if (thieuKenh.length) await ganKenh(await getToken(), thieuKenh);
+  return rows;
+}
+
 const { khuTrung } = require('./lib/khu-trung.js');   // bỏ dòng trùng khoá trước khi upsert
 async function upsert(rows) {
   rows = khuTrung(rows, (r) => r.id);
@@ -201,7 +214,7 @@ async function logSync(body, id) {
 }
 
 // Job so khớp (scripts/so-khop-kiot.js, 10/11/2026) dùng lại các hàm này; chạy thẳng file thì vẫn như cũ.
-module.exports = { getToken, mapOrder, ganKenh, upsert };
+module.exports = { getToken, mapOrder, ganKenh, upsert, donTuKho, fetchOrders };
 if (require.main === module) (async () => {
   if (!CLIENT_ID || !CLIENT_SECRET || !SERVICE_ROLE_KEY) {
     console.error('Thiếu KIOT_CLIENT_ID / KIOT_CLIENT_SECRET / SUPABASE_SERVICE_ROLE_KEY');
@@ -209,15 +222,21 @@ if (require.main === module) (async () => {
   }
   const logId = await logSync({ source: 'KiotViet - Đơn đặt hàng', status: 'running' });
   try {
-    const token = await getToken();
     const since = DAY_DU ? null : gioVN(GIO_LUI * 3600e3);
-    console.log(`Chế độ: ${DAY_DU ? 'quét TOÀN BỘ đơn' : 'chỉ đơn sửa từ ' + since + ' (giờ VN)'}`);
-    const orders = await fetchOrders(token, since);
-    const rows = orders.map(mapOrder).filter(r => r.purchase_date && r.purchase_date.slice(0, 10) >= MIN_PURCHASE_DATE);
-    if (rows.length) { await ganKenh(token, rows); await upsert(rows); }
+    const tuKho = DAY_DU ? null : await donTuKho();
+    console.log(`Chế độ: ${DAY_DU ? 'quét TOÀN BỘ đơn' : tuKho ? 'đơn vừa đổi từ KHO CHUNG' : 'hỏi Kiot, chỉ đơn sửa từ ' + since + ' (giờ VN)'}`);
+    const hopLe = r => r.purchase_date && r.purchase_date.slice(0, 10) >= MIN_PURCHASE_DATE;
+    let rows, soDoc;
+    if (tuKho) { rows = tuKho.filter(hopLe); soDoc = tuKho.length; }
+    else {
+      const token = await getToken(), orders = await fetchOrders(token, since);
+      rows = orders.map(mapOrder).filter(hopLe); soDoc = orders.length;
+      if (rows.length) await ganKenh(token, rows);
+    }
+    if (rows.length) await upsert(rows);
     const st = {};
     rows.forEach(r => { st[r.status_value || r.status] = (st[r.status_value || r.status] || 0) + 1; });
-    console.log(`XONG. API trả ${orders.length} đơn, upsert ${rows.length} đơn từ ${MIN_PURCHASE_DATE}.`, JSON.stringify(st));
+    console.log(`XONG. Đọc ${soDoc} đơn, upsert ${rows.length} đơn từ ${MIN_PURCHASE_DATE}.`, JSON.stringify(st));
     await logSync({ finished_at: new Date().toISOString(), status: 'success', records_created: rows.length, records_updated: 0 }, logId);
   } catch (e) {
     console.error('LỖI:', e.message);
