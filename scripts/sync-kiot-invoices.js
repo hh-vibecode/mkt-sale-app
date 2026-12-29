@@ -23,7 +23,8 @@ const BACKFILL = process.env.BACKFILL === '1';
 // Từ 1/1/2026 (anh Hải 02/10/2026: app xem "Tất cả 2026"). Trước 2026 chỉ có SỐ TỔNG ở bảng kiot_luu_tru_thang (khoá).
 const MIN_PURCHASE_DATE = '2026-01-01';
 // 30/10/2026 (anh Hải duyệt tối ưu): lượt 15 phút lấy hoá đơn + khách VỪA SỬA trong 6 giờ (trước: hoá đơn 3 ngày + TOÀN BỘ 7.700 khách
-// mỗi lượt -> 780 nghìn lần ghi bảng khách). BACKFILL=1 (07:20 VN hằng ngày): hoá đơn THÁNG HIỆN TẠI (mùng 1–5 lấy cả tháng trước) +
+// mỗi lượt -> 780 nghìn lần ghi bảng khách). BACKFILL=1 (lượt toàn bộ khung 7h + 22h VN): hoá đơn THÁNG NÀY + ĐỦ 3 THÁNG TRƯỚC (29/12/2026,
+// anh Hải: "cuối ngày vẫn chạy lại 1 lượt toàn bộ 3 tháng gần nhất, để các phiếu chuẩn thông tin dù đã sửa"; trước chỉ tháng hiện tại) +
 // toàn bộ khách; CHỦ NHẬT: hoá đơn toàn bộ từ MIN_PURCHASE_DATE (phòng hoá đơn cũ bị huỷ / sửa tiền mà sót).
 const GIO_LUI = 6;
 const gioVN = msLui => new Date(Date.now() + 7 * 3600e3 - msLui).toISOString().slice(0, 19);
@@ -230,8 +231,8 @@ if (require.main === module) (async () => {
     if (BACKFILL && homNay.getUTCDay() === 0) {
       filter = { fromPurchaseDate: MIN_PURCHASE_DATE, toPurchaseDate: tomorrow }; cheDo = 'CHỦ NHẬT: hoá đơn toàn bộ từ ' + MIN_PURCHASE_DATE;
     } else if (BACKFILL) {
-      const d = new Date(Date.UTC(homNay.getUTCFullYear(), homNay.getUTCMonth() - (homNay.getUTCDate() <= 5 ? 1 : 0), 1)).toISOString().slice(0, 10);
-      filter = { fromPurchaseDate: d < MIN_PURCHASE_DATE ? MIN_PURCHASE_DATE : d, toPurchaseDate: tomorrow }; cheDo = 'hằng ngày: hoá đơn từ ' + filter.fromPurchaseDate;
+      const d = new Date(Date.UTC(homNay.getUTCFullYear(), homNay.getUTCMonth() - 3, 1)).toISOString().slice(0, 10);
+      filter = { fromPurchaseDate: d < MIN_PURCHASE_DATE ? MIN_PURCHASE_DATE : d, toPurchaseDate: tomorrow }; cheDo = 'hằng ngày: hoá đơn tháng này + 3 tháng trước, từ ' + filter.fromPurchaseDate;
     } else {
       sinceKhach = gioVN(GIO_LUI * 3600e3);
       filter = { lastModifiedFrom: sinceKhach }; cheDo = 'nhanh: hoá đơn + khách sửa từ ' + sinceKhach + ' (giờ VN)';

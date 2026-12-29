@@ -62,7 +62,7 @@ jobs:
       # Đơn đặt hàng = nguồn doanh số + ngày chốt của báo cáo Sale (hoá đơn phía trên chỉ để đối soát).
       # 30/10/2026: lượt 15 phút chỉ lấy đơn VỪA SỬA (lastModifiedFrom 3 giờ); lượt toàn bộ (lượt 15 phút đầu khung 7h + 22h VN, 11/11) quét lại TOÀN BỘ.
       # 29/12/2026: lượt 15 phút đọc đơn + hoá đơn từ KHO CHUNG vh_kiot_goc (scripts/lib/kho-kiot.js), kho hỏng thì tự hỏi thẳng Kiot như dưới.
-      # Hoá đơn: lượt 15 phút lấy hoá đơn + khách vừa sửa 6 giờ; backfill = hoá đơn tháng hiện tại + toàn bộ khách, Chủ nhật toàn bộ hoá đơn.
+      # Hoá đơn: lượt 15 phút lấy hoá đơn + khách vừa sửa 6 giờ; backfill = hoá đơn tháng này + 3 tháng trước (29/12/2026) + toàn bộ khách, Chủ nhật toàn bộ hoá đơn.
       # 10/11/2026: TRƯỚC ĐÂY bước này KHÔNG nhận BACKFILL -> từ 31/10 không lượt nào quét lại toàn bộ đơn đặt hàng (chỉ đơn sửa 3 giờ) ->
       # đơn Kiot xoá / phiếu hiện lại với ngày sửa cũ không bao giờ về app (DH001689.03.02, DH002643...). Giờ lượt backfill quét toàn bộ.
       - name: Sync đơn đặt hàng KiotViet -> Supabase

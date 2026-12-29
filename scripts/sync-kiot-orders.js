@@ -119,7 +119,7 @@ async function layKenh(token, code, dm) {
 // HỎI LẠI KÊNH (anh Hải 30/10/2026, "m kéo thiếu"): trước đây kênh chỉ hỏi 1 lần lúc đơn mới vào, Sale sửa kênh trên Kiot sau đó
 // (vd DH003002 / DH002865 / DH002842 / DH002835.01 "Bán trực tiếp" -> Facebook) thì bảng giữ kênh cũ mãi. Nay:
 //  - lượt 15 phút: hỏi lại kênh MỌI đơn vừa sửa (vài đơn / lượt);
-//  - lượt quét lại hằng ngày: hỏi lại đơn tạo trong THÁNG HIỆN TẠI (ngày 1–5 gồm cả tháng trước); Chủ nhật: mọi đơn từ 1/6/2026.
+//  - lượt quét lại hằng ngày: lấy kênh từ danh sách cho MỌI đơn (29/12/2026, kenhTuDanhSach).
 function mocHoiLaiKenh() {
   if (!DAY_DU) return null;
   const vn = new Date(Date.now() + 7 * 3600e3);
@@ -127,13 +127,27 @@ function mocHoiLaiKenh() {
   return new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth() - (vn.getUTCDate() <= 5 ? 1 : 0), 1)).toISOString().slice(0, 10);
 }
 
-async function ganKenh(token, rows) {
+// 29/12/2026 (anh Hải: cuối ngày chạy lại toàn bộ phiếu 3 tháng gần nhất cho chuẩn dù đã sửa): danh sách /orders của Kiot giờ CÓ SẴN kênh
+// (SaleChannelId / SaleChannelName; không có khoá = Bán trực tiếp) -> lượt toàn bộ làm mới kênh MỌI đơn, không chỉ đơn trong tháng. Đã so 3.642 đơn: khớp hết.
+// Danh sách không ghi kênh mà app đang giữ kênh khác "Bán trực tiếp" (hoặc chưa có kênh) -> hỏi chi tiết đúng đơn đó, không tự hạ kênh:
+// phòng Kiot bỏ lại trường này như trước đây.
+function kenhTuDanhSach(orders) {
+  const m = {};
+  orders.forEach(o => { const id = o.SaleChannelId ?? o.saleChannelId, ten = o.SaleChannelName || o.saleChannelName; if (id != null && ten) m[o.code] = { ten, id }; });
+  return m;
+}
+
+async function ganKenh(token, rows, tuDs) {
   const daCo = await kenhDaCo(DAY_DU ? null : rows.map(r => r.code));
   const moc = mocHoiLaiKenh();
   const hoiLai = r => !DAY_DU || String(r.purchase_date || '').slice(0, 10) >= moc;
   const cu = {};Object.keys(daCo).forEach(c => { cu[c] = daCo[c].ten; });
-  const thieu = rows.filter(r => !daCo[r.code]).concat(rows.filter(r => daCo[r.code] && hoiLai(r)))
+  if (tuDs) Object.assign(daCo, tuDs);
+  const thieu = (tuDs ? rows.filter(r => !tuDs[r.code] && !(daCo[r.code] && Number(daCo[r.code].id) === 0 && daCo[r.code].id != null))
+    : rows.filter(r => !daCo[r.code]).concat(rows.filter(r => daCo[r.code] && hoiLai(r))))
     .slice(0, moc === '2026-06-01' ? 2500 : GIOI_HAN_CHI_TIET);
+  if (tuDs) { const d = rows.filter(r => tuDs[r.code] && cu[r.code] !== tuDs[r.code].ten);
+    console.log(`Kênh bán từ danh sách Kiot: ${Object.keys(tuDs).length} đơn, đổi ${d.length}` + (d.length ? ' (' + d.slice(0, 20).map(r => r.code + ' ' + cu[r.code] + ' -> ' + tuDs[r.code].ten).join('; ') + ')' : '') + `; hỏi chi tiết thêm ${thieu.length} đơn`); }
   if (!thieu.length) { rows.forEach(r => { const k = daCo[r.code] || {}; r.sale_channel = k.ten || null; r.sale_channel_id = k.id ?? null; }); return; }
   const dm = await danhMucKenh(token);
   let lay = 0;
@@ -214,7 +228,7 @@ async function logSync(body, id) {
 }
 
 // Job so khớp (scripts/so-khop-kiot.js, 10/11/2026) dùng lại các hàm này; chạy thẳng file thì vẫn như cũ.
-module.exports = { getToken, mapOrder, ganKenh, upsert, donTuKho, fetchOrders };
+module.exports = { getToken, mapOrder, ganKenh, upsert, donTuKho, fetchOrders, kenhTuDanhSach };
 if (require.main === module) (async () => {
   if (!CLIENT_ID || !CLIENT_SECRET || !SERVICE_ROLE_KEY) {
     console.error('Thiếu KIOT_CLIENT_ID / KIOT_CLIENT_SECRET / SUPABASE_SERVICE_ROLE_KEY');
@@ -231,7 +245,7 @@ if (require.main === module) (async () => {
     else {
       const token = await getToken(), orders = await fetchOrders(token, since);
       rows = orders.map(mapOrder).filter(hopLe); soDoc = orders.length;
-      if (rows.length) await ganKenh(token, rows);
+      if (rows.length) await ganKenh(token, rows, DAY_DU ? kenhTuDanhSach(orders) : null);
     }
     if (rows.length) await upsert(rows);
     const st = {};
