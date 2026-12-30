@@ -6186,7 +6186,7 @@ function rptMktData(){
     rptSlPeriod().forEach(r=>{
       if(/offline/i.test(r.nguon||''))return;
       const full=rptSlTienOnlNguon(r),bR=t==='Sỉ'?'Shidai':(rptSlBrandCua(r)||'');
-      if(full>0&&!(brandLoc&&bR!==brandLoc))onl.push({loai:t,name:r.name,phone:r.phone,kenh:r.kenh||'',brand:bR,goc:r.nguonGoc||null,tinh:r.tinh,adId:r.adId||'',
+      if(full>0&&!(brandLoc&&bR!==brandLoc))onl.push({loai:t,name:r.name,phone:r.phone,kenh:r.kenh||'',brand:bR,goc:r.nguonGoc||null,adId:r.adId||'',
         rev:full,ngay:r.closeDate,kh:r.kh||'',staff:r.staff||'',key:r.key,vip:rptSlLaVip(r),bl:rptSlLaBl(r)});
     });});}
   finally{window._rptSlCaMuaLai=false;}
@@ -6425,7 +6425,7 @@ function rptMktHtml(){
   const tOnl=onl.reduce((a,x)=>a+x.rev,0),tOnlLe=onlLe.reduce((a,x)=>a+x.rev,0),tOnlSi=onlSi.reduce((a,x)=>a+x.rev,0);
   const dsKh=(title,l,coGoc)=>{const x=l.slice().sort((a,b)=>b.rev-a.rev);
     return {title,cols:['Loại','Ngày chốt đầu','Khách','Kênh'].concat(coGoc?['Nguồn lần đầu']:[],['Brand','Sales','Mã KH','Doanh thu kỳ']),
-      rows:x.map(y=>[y.loai,dmy(y.ngay),String(y.name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+rptSlSaoVip(y),y.kenh||''].concat(coGoc?[y.goc?rptSlNguonGocChu(y.goc,y).replace(/&/g,'&amp;').replace(/</g,'&lt;'):'—']:[],[tenBrand(y.brand),y.staff||'',y.kh||'',vnd(y.rev)])),
+      rows:x.map(y=>[y.loai,dmy(y.ngay),String(y.name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+rptSlSaoVip(y),y.kenh||''].concat(coGoc?[y.goc?rptSlNguonGocChu(y.goc).replace(/&/g,'&amp;').replace(/</g,'&lt;'):'—']:[],[tenBrand(y.brand),y.staff||'',y.kh||'',vnd(y.rev)])),
       keys:x.map(y=>y.key),loais:x.map(y=>y.loai)};};
   L('mktOnlTong',dsKh('Khách nguồn Online tổng hợp · '+vnd(tOnl)+' · Lẻ '+vnd(tOnlLe)+' + Sỉ '+vnd(tOnlSi)+' · '+num(onl.length)+' khách',onl,true));
   const kpiSale='<div class="kpi-grid g5">'
@@ -8487,10 +8487,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='30/12 15:17';
+const APP_VERSION='30/12 15:27';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=650;
+const APP_BAN=651;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -11080,17 +11080,11 @@ function rptSiNguoiTaoTip(r){
 // Dùng CHUNG cho chip ở bảng và bộ lọc Nguồn (Master mặc định ẩn "Offline · Kiot").
 const RPT_SL_NGUON_DS=['Online · Pancake','Online · Kiot','Online · Nhập tay','Offline · Kiot','Offline · Nhập tay','Offline · Pancake','Chưa rõ nguồn'];
 // Căn cứ nguồn gốc của khách, hiện ở hồ sơ (30/12/2026)
-// Khách phiếu đầu ghi page mà dò SĐT không thấy nhắn page: xem ĐỊA BÀN (anh Hải 30/12/2026: "nếu ở ngoài hp thì tỉ lệ cao là onl" -- cửa hàng đều ở Hải Phòng).
-// Trả 'ngoai' / 'hp' / '' (chưa rõ). Hải Dương cũ đã nhập vào Hải Phòng nhưng xa cửa hàng -> tính là ngoài.
-function rptSlVungHp(r){
-  const t=r.tinh;if(!t||!t.moi||/theo cửa hàng/.test(t.nguon||''))return '';
-  return t.moi!=='Hải Phòng'||t.cu==='Hải Dương'||/[-–]\s*HD\s*$/.test(r.name||'')?'ngoai':'hp';
-}
-function rptSlNguonGocChu(g,r){
+function rptSlNguonGocChu(g){
   const n=dmy(g.ngay),p=dmy(g.phieu_ngay);
   if(g.can_cu==='page')return 'Nhắn '+(g.kenh||'page')+' '+n+', mua đầu '+p;
   if(g.can_cu==='so_sale')return 'Sale ghi '+(g.kenh||'Online')+' '+n+', mua đầu '+p;
-  return (g.kenh||g.nguon)+' · '+(g.phieu||'')+' '+p+(g.nguon==='Online'&&g.can_cu==='phieu'&&g.doi_chung!==true?({ngoai:' · khách ngoài Hải Phòng',hp:' · chưa thấy nhắn page, khách ở Hải Phòng'})[rptSlVungHp(r||{})]||' · chưa thấy nhắn page, chưa rõ địa chỉ':'');
+  return (g.kenh||g.nguon)+' · '+(g.phieu||'')+' '+p+(g.nguon==='Online'&&g.can_cu==='phieu'&&g.doi_chung===false?' · chưa thấy nhắn page':'');
 }
 function rptSlNguonNhan(r){
   const n=rptSiNguonCua(r),coPc=(r.orders||[]).length>0;
@@ -12266,7 +12260,7 @@ function rptSlShowCustomer(key,sua){
   ];
   const gNguon=[
     fld('Nguồn khách',esc(r.nguon||(r.sh||{}).nguon),'','nguon'),
-    ...(r.nguonGoc?[fld('Nguồn lần đầu',esc(rptSlNguonGocChu(r.nguonGoc,r)))]:[]),
+    ...(r.nguonGoc?[fld('Nguồn lần đầu',esc(rptSlNguonGocChu(r.nguonGoc)))]:[]),
     fld('Kênh',esc(r.kenh||(r.sh||{}).kenh),'','kenh'),
     fld('Brand',esc(rptSlBrandLoc(r).join(', '))+(r.brand||!(r.kords||[]).length?'':' <span style="font-size:10.5px;color:var(--muted);font-weight:700">· theo chi nhánh Kiot</span>')),
     fld('Nguồn gốc (Pancake)',esc(r.source)),
