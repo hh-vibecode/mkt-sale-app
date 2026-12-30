@@ -2702,7 +2702,7 @@ let kiotInvoices=[],kiotOrders=[],kiotCustomers=[],kiotLoaded=false,kiotGiuTinh=
 // NGUỒN GỐC KHÁCH (anh Hải 30/12/2026): Mã KH -> dấu vết ĐẦU TIÊN của khách (bảng khach_nguon_goc, job ghi-nguon-goc.js ghi 1 lần rồi khoá)
 let khachNguonGoc={};
 function khNguonGocNap(ds){khachNguonGoc={};(ds||[]).forEach(x=>{khachNguonGoc[String(x.ma_kh).toUpperCase()]=x;});}
-const KH_NGUON_GOC_Q='select=ma_kh,nguon,kenh,ngay,phieu,phieu_ngay,can_cu,doi_chung';
+const KH_NGUON_GOC_Q='select=ma_kh,nguon,kenh,ngay,phieu,phieu_ngay,phieu_kenh,can_cu,doi_chung';
 // ĐƠN / HOÁ ĐƠN ĐÃ XOÁ TRÊN KIOT (anh Hải 10/11/2026, job so khớp scripts/so-khop-kiot.js hỏi lại Kiot từng mã rồi đánh dấu kiot_da_xoa):
 // bỏ khỏi app; hoá đơn còn sống của đơn đã xoá -> tính như HĐ BÁN THẲNG (tiền thật vẫn còn, vd DH002643 xoá mà HD059385 hoàn thành 13,5tr).
 // Mã đơn gốc giữ ở order_code_goc. Gọi ngay sau mỗi lần nạp kiotOrders / kiotInvoices (app + máy ảo của script).
@@ -8504,10 +8504,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='30/12 15:40';
+const APP_VERSION='30/12 16:02';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=654;
+const APP_BAN=655;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -10620,11 +10620,13 @@ function rptSlDungMaster(){
     const onl=RPT_KENH_ONLINE.test(r.kenh||'');
     if(g.nguon==='Offline'?onl:(!onl&&RPT_KENH_ONLINE.test(g.kenh||''))){r.kenhTruocGoc=r.kenh||'';r.kenh=rptSlKenhNorm(g.kenh)||g.kenh||r.kenh;}
   });
-  // KHÁCH NGOÀI HẢI PHÒNG = ONLINE, TỪ THÁNG 6/2026 (anh Hải 30/12/2026: "từ tháng 6 tất cả khách ngoài địa bàn hp đều là onl nhé"; cửa hàng đều ở Hải
-  // Phòng). Áp cả Lẻ lẫn Sỉ, khách có đơn từ 1/6/2026; đơn TRƯỚC tháng 6 của khách đó vẫn Offline (rptSlDonOnl). Thắng nguồn lần đầu, thua Admin chọn
-  // tay Nguồn. Bảng khach_nguon_goc giữ nguyên dấu vết gốc. Chỉ đổi NGUỒN: chia chốt / mua lại vẫn theo nguồn cũ (khongCat) -> số của Sale không xê dịch.
+  // KHÁCH CHƯA RÕ NGUỒN mà ở NGOÀI HẢI PHÒNG = ONLINE, từ tháng 6/2026 (anh Hải 30/12/2026, chốt sau cùng: "vụ địa lý chỉ áp cho các data không rõ,
+  // còn các data lần đầu ghi rõ nguồn rồi thì thôi"). Chưa rõ = phiếu đầu tiên ghi kênh "Khác" / không ghi kênh. "Bán trực tiếp", "Kênh Thị Trường",
+  // tên cửa hàng / chùa = đã ghi rõ -> giữ Offline. Đơn trước tháng 6 vẫn Offline (rptSlDonOnl); thua Admin chọn tay Nguồn. Bảng khach_nguon_goc giữ
+  // nguyên dấu vết gốc. Chỉ đổi NGUỒN: chia chốt / mua lại vẫn theo nguồn cũ (khongCat) -> số của Sale không xê dịch.
+  const chuaRoNguon=r=>{const g=r.nguonGoc;return (!g||g.can_cu==='phieu')&&/^(|khác|kiot|\(nhập tay\))$/i.test(String((g?g.phieu_kenh:r.kenh)||'').trim());};
   rows.forEach(r=>{
-    if(r.vangLai||!/offline/i.test(r.nguon||''))return;
+    if(r.vangLai||!/offline/i.test(r.nguon||'')||!chuaRoNguon(r))return;
     const mn=rptSlManual[r.leadId]||{};if(String(mn.nguon_sua||'').trim())return;
     if(!(r.kords||[]).concat(r.repeatOrds||[]).some(o=>o&&!o.khongTinh&&String(o.purchase_date||'').slice(0,10)>=RPT_MOC_NGOAI_HP))return;
     const m=Object.assign({},...rptSlIdsCua(r).map(id=>rptSlManual[id]||{}).concat(mn).map(x=>Object.fromEntries(Object.entries(x).filter(([k,v])=>v!==null&&v!==''))));
@@ -11128,7 +11130,7 @@ function rptSiNguoiTaoTip(r){
 const RPT_SL_NGUON_DS=['Online · Pancake','Online · Kiot','Online · Nhập tay','Offline · Kiot','Offline · Nhập tay','Offline · Pancake','Chưa rõ nguồn'];
 // Căn cứ nguồn gốc của khách, hiện ở hồ sơ (30/12/2026)
 function rptSlNguonGocChu(g,diaBan){
-  if(diaBan)return (g?rptSlNguonGocChu(g)+' · ':'')+'ngoài HP ('+diaBan+')';
+  if(diaBan)return (g?rptSlNguonGocChu(g)+' · ':'')+'chưa rõ nguồn, ngoài HP ('+diaBan+')';
   const n=dmy(g.ngay),p=dmy(g.phieu_ngay);
   if(g.can_cu==='page')return 'Nhắn '+(g.kenh||'page')+' '+n+', mua đầu '+p;
   if(g.can_cu==='so_sale')return 'Sale ghi '+(g.kenh||'Online')+' '+n+', mua đầu '+p;
