@@ -2699,6 +2699,10 @@ function dhRenderTable(){
 // kiotInvoices = HOÁ ĐƠN (HD…) -> CHỈ dùng cho đối soát tiền về, KHÔNG dùng cho báo cáo Sale
 // (hoá đơn xuất lúc giao/thu tiền, trễ nhiều ngày so với lúc khách chốt).
 let kiotInvoices=[],kiotOrders=[],kiotCustomers=[],kiotLoaded=false,kiotGiuTinh=new Set();
+// NGUỒN GỐC KHÁCH (anh Hải 30/12/2026): Mã KH -> dấu vết ĐẦU TIÊN của khách (bảng khach_nguon_goc, job ghi-nguon-goc.js ghi 1 lần rồi khoá)
+let khachNguonGoc={};
+function khNguonGocNap(ds){khachNguonGoc={};(ds||[]).forEach(x=>{khachNguonGoc[String(x.ma_kh).toUpperCase()]=x;});}
+const KH_NGUON_GOC_Q='select=ma_kh,nguon,kenh,ngay,phieu,phieu_ngay,can_cu,doi_chung';
 // ĐƠN / HOÁ ĐƠN ĐÃ XOÁ TRÊN KIOT (anh Hải 10/11/2026, job so khớp scripts/so-khop-kiot.js hỏi lại Kiot từng mã rồi đánh dấu kiot_da_xoa):
 // bỏ khỏi app; hoá đơn còn sống của đơn đã xoá -> tính như HĐ BÁN THẲNG (tiền thật vẫn còn, vd DH002643 xoá mà HD059385 hoàn thành 13,5tr).
 // Mã đơn gốc giữ ở order_code_goc. Gọi ngay sau mỗi lần nạp kiotOrders / kiotInvoices (app + máy ảo của script).
@@ -2774,7 +2778,7 @@ async function kiotLoadInvoices(force){
   const doi=tai2DoiMoi('kiot');
   if(!force&&!kiotLoaded){
     // TẢI 2 PHA (18/11/2026): đơn + hoá đơn 30 ngày gần nhất + khách có trong các phiếu đó -> vẽ ngay; phần cũ + toàn bộ khách tải ngầm
-    const m=tai2Moc(),giu=sbFetchAll('kiot_don_giu_tinh','select=code').catch(()=>null);
+    const m=tai2Moc(),giu=sbFetchAll('kiot_don_giu_tinh','select=code').catch(()=>null),goc=sbFetchAll('khach_nguon_goc',KH_NGUON_GOC_Q).catch(()=>null);
     const [hd1,dd1]=await Promise.all([sbFetchAll('kiot_invoices',QI+'&purchase_date=gte.'+m),sbFetchAll('kiot_orders',QO+'&purchase_date=gte.'+m)]);
     const ma=[...new Set(hd1.concat(dd1).map(x=>x.customer_code).filter(Boolean))],cum=[];
     for(let i=0;i<ma.length;i+=150)cum.push(ma.slice(i,i+150));
@@ -2783,6 +2787,7 @@ async function kiotLoadInvoices(force){
     kiotInvoices=hd1;kiotOrders=dd1;kiotCustomers=kh1;
     kiotLamSach();
     {const g=await giu;if(g)kiotGiuTinh=new Set(g.map(x=>String(x.code).toUpperCase()));}
+    {const g=await goc;if(g)khNguonGocNap(g);}
     kiotLoaded=true;window._kiotCustByCode=null;window._kiotOrdByCode=null;window._kiotCNKhach=null;window._kiotRetailByPhone=null;window._rptSlHdKhach=null;rptSlXoaCache(true);
     const cu='&or=(purchase_date.lt.'+m+',purchase_date.is.null)';
     tai2Ngam('kiot',()=>Promise.all([sbFetchAll('kiot_invoices',QI+cu),sbFetchAll('kiot_orders',QO+cu),sbFetchAll('kiot_customers',QK)]),([hd,dd,kh])=>{
@@ -2804,6 +2809,7 @@ async function kiotLoadInvoices(force){
   kiotLamSach();
   // đơn từng được tính nhờ khách có cọc -> giữ tính dù công nợ đổi về sau (bảng kiot_don_giu_tinh, 25/9/2026)
   try{kiotGiuTinh=new Set((await sbFetchAll('kiot_don_giu_tinh','select=code')).map(x=>String(x.code).toUpperCase()));}catch(e){}
+  try{khNguonGocNap(await sbFetchAll('khach_nguon_goc',KH_NGUON_GOC_Q));}catch(e){}
   kiotLoaded=true;
   window._kiotOrdByCode=null;window._kiotCustByCode=null;window._kiotCNKhach=null;window._kiotRetailByPhone=null;window._rptSlHdKhach=null;
   if(typeof rptSlXoaCache==="function")rptSlXoaCache();
@@ -6180,7 +6186,7 @@ function rptMktData(){
     rptSlPeriod().forEach(r=>{
       if(/offline/i.test(r.nguon||''))return;
       const full=rptSlTienOnlNguon(r),bR=t==='Sỉ'?'Shidai':(rptSlBrandCua(r)||'');
-      if(full>0&&!(brandLoc&&bR!==brandLoc))onl.push({loai:t,name:r.name,phone:r.phone,kenh:r.kenh||'',brand:bR,adId:r.adId||'',
+      if(full>0&&!(brandLoc&&bR!==brandLoc))onl.push({loai:t,name:r.name,phone:r.phone,kenh:r.kenh||'',brand:bR,goc:r.nguonGoc||null,adId:r.adId||'',
         rev:full,ngay:r.closeDate,kh:r.kh||'',staff:r.staff||'',key:r.key,vip:rptSlLaVip(r),bl:rptSlLaBl(r)});
     });});}
   finally{window._rptSlCaMuaLai=false;}
@@ -6417,11 +6423,11 @@ function rptMktHtml(){
   // ô đầu: doanh thu ĐỦ KỲ của khách Online (cả mua lại) -- anh Hải 09/11/2026; ô Doanh số cũ = doanh thu Online khách mới (phần MKT tính)
   const onl=d.onl||[],onlLe=onl.filter(x=>x.loai==='Lẻ'),onlSi=onl.filter(x=>x.loai==='Sỉ');
   const tOnl=onl.reduce((a,x)=>a+x.rev,0),tOnlLe=onlLe.reduce((a,x)=>a+x.rev,0),tOnlSi=onlSi.reduce((a,x)=>a+x.rev,0);
-  const dsKh=(title,l)=>{const x=l.slice().sort((a,b)=>b.rev-a.rev);
-    return {title,cols:['Loại','Ngày chốt đầu','Khách','Kênh','Brand','Sales','Mã KH','Doanh thu kỳ'],
-      rows:x.map(y=>[y.loai,dmy(y.ngay),String(y.name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+rptSlSaoVip(y),y.kenh||'',tenBrand(y.brand),y.staff||'',y.kh||'',vnd(y.rev)]),
+  const dsKh=(title,l,coGoc)=>{const x=l.slice().sort((a,b)=>b.rev-a.rev);
+    return {title,cols:['Loại','Ngày chốt đầu','Khách','Kênh'].concat(coGoc?['Nguồn lần đầu']:[],['Brand','Sales','Mã KH','Doanh thu kỳ']),
+      rows:x.map(y=>[y.loai,dmy(y.ngay),String(y.name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+rptSlSaoVip(y),y.kenh||''].concat(coGoc?[y.goc?rptSlNguonGocChu(y.goc).replace(/&/g,'&amp;').replace(/</g,'&lt;'):'—']:[],[tenBrand(y.brand),y.staff||'',y.kh||'',vnd(y.rev)])),
       keys:x.map(y=>y.key),loais:x.map(y=>y.loai)};};
-  L('mktOnlTong',dsKh('Khách nguồn Online tổng hợp · '+vnd(tOnl)+' · Lẻ '+vnd(tOnlLe)+' + Sỉ '+vnd(tOnlSi)+' · '+num(onl.length)+' khách',onl));
+  L('mktOnlTong',dsKh('Khách nguồn Online tổng hợp · '+vnd(tOnl)+' · Lẻ '+vnd(tOnlLe)+' + Sỉ '+vnd(tOnlSi)+' · '+num(onl.length)+' khách',onl,true));
   const kpiSale='<div class="kpi-grid g5">'
     +bam('mktOnlTong',mkKpi(ic('cash'),'Khách Online tổng hợp',tOnl>0?vnd(tOnl):'—','Lẻ '+vnd(tOnlLe)+' · Sỉ '+vnd(tOnlSi)+' · cả mua lại','g-blue'),'Mọi đơn trong kỳ của khách nguồn Online, kể cả mua lại · bấm để xem')
     +'<div onclick="rptMktShowDoanhSo()" style="cursor:pointer" title="Doanh thu khách Online mới (phần MKT tính) · bấm để xem tách Sỉ / Lẻ">'
@@ -8481,10 +8487,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='29/12 13:58';
+const APP_VERSION='30/12 15:06';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=648;
+const APP_BAN=649;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
@@ -10566,6 +10572,22 @@ function rptSlDungMaster(){
     // phiếu có kênh "Facebook Hoàng Dương MingYing", app đổi kênh mà brand vẫn CT. CT / HT / Shidai giữ nguyên (theo chi nhánh).
     if(r.kenhKiot&&!kTay){const b=dhManualBrand(r.kenhKiot,'Lẻ');if(b==='HD'||b==='TTV')r.brand=b;}
   });
+  // NGUỒN GỐC THẮNG (anh Hải 30/12/2026, THAY luật 30/10 "bất kỳ phiếu nào ghi kênh online là khách Online": "ghi nhận lần đầu tiên nguồn ở đâu, m cần
+  // ghi nhớ lại, để sau mua lại m tính cho chuẩn, bất kể đơn mới ghi nguồn ở đâu" -- nhân viên bán nhanh hay chọn nhầm kênh page cho khách đến cửa hàng).
+  // Khách có Mã KH trong bảng khach_nguon_goc -> Online / Offline theo dấu vết ĐẦU TIÊN; khách nhiều Mã KH lấy mã có dấu vết sớm nhất. Admin chọn tay
+  // Nguồn (nguon_sua) vẫn thắng. Khách chưa có dòng (phiếu vừa tạo, job chưa chạy / chưa nối Kiot) theo các luật phía trên.
+  rows.forEach(r=>{
+    if(r.vangLai)return;
+    const g=[r.kh,...(r.kiotCusts||[]).map(k=>k&&k.code)].filter(Boolean).map(m=>khachNguonGoc[String(m).toUpperCase()]).filter(Boolean)
+      .sort((a,b)=>String(a.ngay).localeCompare(String(b.ngay)))[0];
+    if(!g)return;
+    r.nguonGoc=g;
+    const mn=rptSlManual[r.leadId]||{};if(String(mn.nguon_sua||'').trim())return;
+    r.nguon=g.nguon;
+    if(String(mn.kenh_sua||'').trim())return;
+    const onl=RPT_KENH_ONLINE.test(r.kenh||'');
+    if(g.nguon==='Offline'?onl:(!onl&&RPT_KENH_ONLINE.test(g.kenh||''))){r.kenhTruocGoc=r.kenh||'';r.kenh=rptSlKenhNorm(g.kenh)||g.kenh||r.kenh;}
+  });
   // LẺ: SĐT / địa chỉ Sale ghi ở chế độ sửa hồ sơ (cùng cột si_sdt / si_dia_chi với Sỉ, 30/9/2026)
   if(rptSlType()!=='Sỉ')rows.forEach(r=>{const mn=rptSlManual[r.leadId]||{};
     if(mn.si_sdt){const k9=rptSlLast9(mn.si_sdt);
@@ -11057,6 +11079,13 @@ function rptSiNguoiTaoTip(r){
 // Kiot = dòng tự tạo từ đơn Kiot / dòng có Mã KH Kiot / Khách vãng lai; Nhập tay = Sale tự thêm, chưa nối Kiot.
 // Dùng CHUNG cho chip ở bảng và bộ lọc Nguồn (Master mặc định ẩn "Offline · Kiot").
 const RPT_SL_NGUON_DS=['Online · Pancake','Online · Kiot','Online · Nhập tay','Offline · Kiot','Offline · Nhập tay','Offline · Pancake','Chưa rõ nguồn'];
+// Căn cứ nguồn gốc của khách, hiện ở hồ sơ (30/12/2026)
+function rptSlNguonGocChu(g){
+  const n=dmy(g.ngay),p=dmy(g.phieu_ngay);
+  if(g.can_cu==='page')return 'Nhắn '+(g.kenh||'page')+' '+n+', mua đầu '+p;
+  if(g.can_cu==='so_sale')return 'Sale ghi '+(g.kenh||'Online')+' '+n+', mua đầu '+p;
+  return (g.kenh||g.nguon)+' · '+(g.phieu||'')+' '+p+(g.nguon==='Online'&&g.can_cu==='phieu'&&g.doi_chung===false?' · chưa thấy nhắn page':'');
+}
 function rptSlNguonNhan(r){
   const n=rptSiNguonCua(r),coPc=(r.orders||[]).length>0;
   const cach=coPc?'Pancake':r.vangLai?'Kiot':(r.cachVao||'Nhập tay');
@@ -12231,6 +12260,7 @@ function rptSlShowCustomer(key,sua){
   ];
   const gNguon=[
     fld('Nguồn khách',esc(r.nguon||(r.sh||{}).nguon),'','nguon'),
+    ...(r.nguonGoc?[fld('Nguồn lần đầu',esc(rptSlNguonGocChu(r.nguonGoc)))]:[]),
     fld('Kênh',esc(r.kenh||(r.sh||{}).kenh),'','kenh'),
     fld('Brand',esc(rptSlBrandLoc(r).join(', '))+(r.brand||!(r.kords||[]).length?'':' <span style="font-size:10.5px;color:var(--muted);font-weight:700">· theo chi nhánh Kiot</span>')),
     fld('Nguồn gốc (Pancake)',esc(r.source)),

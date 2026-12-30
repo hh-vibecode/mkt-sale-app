@@ -112,6 +112,15 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/tu-tao-nhap-tay.js
 
+      # GHI NHỚ NGUỒN GỐC KHÁCH (anh Hải 30/12/2026): khách mới có phiếu Kiot đầu tiên -> chốt Online / Offline theo dấu vết đầu tiên (hội thoại page
+      # trước ngày mua, kênh phiếu đầu), khoá sau 7 ngày. Phiếu mua lại ghi kênh gì cũng không đổi nguồn. Mỗi lượt chỉ đọc vài khách.
+      - name: Ghi nhớ nguồn gốc khách
+        if: always()
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PANCAKE_SESSION_TOKEN: ${{ env.PANCAKE_KHOA || secrets.PANCAKE_SESSION_TOKEN }}
+        run: node scripts/ghi-nguon-goc.js
+
       # Đơn đặt hàng Sỉ đủ điều kiện (có dấu vết tiền) -> tự có 1 dòng "Chốt đơn" trong Lịch sử chăm sóc,
       # ngày = ngày tạo phiếu. Đồng thời gắn mã đơn cho dòng chốt cũ nhập từ sheet (anh Hải 25/9/2026).
       # Khách ĐÃ CHỐT chưa có Mã KH: SĐT khớp đúng 1 khách Kiot, mã chưa thuộc ai, khách có đơn từ lúc nhắn -> tự gắn mã

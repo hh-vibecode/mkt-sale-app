@@ -62,7 +62,7 @@ async function napApp() {
   const ctx = moiTruong();
   // + sale_nhan_su (18/11/2026): thiếu bảng này thì luật Sale mặc định (tài khoản chung -> Nguyên / Sale thương hiệu) và bàn giao không chạy
   //   trong máy ảo -> job so đơn / tự gắn ra Sale khác app thật.
-  const [dh, hd, dat, kh, dm, sm, crm, giu, dmuc, ns] = await Promise.all([
+  const [dh, hd, dat, kh, dm, sm, crm, giu, dmuc, ns, goc] = await Promise.all([
     tai('datahub_orders', 'select=*'),
     tai('kiot_invoices', 'select=*'),
     tai('kiot_orders', 'select=*'),
@@ -73,14 +73,16 @@ async function napApp() {
     tai('kiot_don_giu_tinh', 'select=code'),
     tai('danh_muc', 'select=*&order=loai,thu_tu,id'),
     tai('sale_nhan_su', 'select=id,ten,doi,dang_lam,ghi_chu,ban_giao_cho,ban_giao_luc&order=doi,ten'),
+    tai('khach_nguon_goc', 'select=*&order=ma_kh'),   // nguồn gốc khách (30/12/2026)
   ]);
-  ctx.__d = { dh, hd, dat, kh, dm, sm, crm, giu, dmuc, ns };
+  ctx.__d = { dh, hd, dat, kh, dm, sm, crm, giu, dmuc, ns, goc };
   vm.runInContext(`
     dhOrders=__d.dh;kiotInvoices=__d.hd;kiotOrders=__d.dat;kiotCustomers=__d.kh;dhManual=__d.dm;
     if(typeof kiotLamSach==='function')kiotLamSach();   // bỏ đơn / hoá đơn Kiot đã xoá (10/11/2026)
     siCrmRows=__d.crm;
     if(typeof saleNhanSu!=='undefined'){saleNhanSu=__d.ns||[];saleNhanSuLoaded=true;}
     kiotGiuTinh=new Set((__d.giu||[]).map(x=>String(x.code).toUpperCase()));
+    if(typeof khNguonGocNap==='function')khNguonGocNap(__d.goc);
     dhLoaded=kiotLoaded=dhManualLoaded=rptSlManualLoaded=siCrmLoaded=true;
     rptSlManual={};__d.sm.forEach(r=>rptSlManual[r.lead_id]=r);
     _dm=__d.dmuc;_dmLuc=Date.now();

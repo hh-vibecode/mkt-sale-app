@@ -68,7 +68,7 @@ function moiTruong(fileHtml) {
 }
 
 async function taiDuLieu() {
-  const [dh, hd, dat, kh, dm, sm, crm, ads, giu] = await Promise.all([
+  const [dh, hd, dat, kh, dm, sm, crm, ads, giu, goc] = await Promise.all([
     tai('datahub_orders', 'select=*'),
     tai('kiot_invoices', 'select=*'),
     tai('kiot_orders', 'select=*'),
@@ -78,8 +78,9 @@ async function taiDuLieu() {
     tai('salesi_crm', 'select=*'),
     tai('mkt_spend', 'select=*'),
     tai('kiot_don_giu_tinh', 'select=code'),
+    tai('khach_nguon_goc', 'select=*&order=ma_kh'),
   ]);
-  return { dh, hd, dat, kh, dm, sm, crm, ads, giu };
+  return { dh, hd, dat, kh, dm, sm, crm, ads, giu, goc };
 }
 
 // Chạy code báo cáo của 1 file index.html (bản hiện tại hoặc bản cũ) trên bộ dữ liệu đã tải -> các chỉ số.
@@ -90,6 +91,7 @@ async function dongSo(fileHtml, duLieu) {
     dhOrders=__d.dh;kiotInvoices=__d.hd;kiotOrders=__d.dat;kiotCustomers=__d.kh;dhManual=__d.dm;if(typeof kiotLamSach==='function')kiotLamSach();
     siCrmRows=__d.crm;
     kiotGiuTinh=new Set((__d.giu||[]).map(x=>String(x.code).toUpperCase()));
+    if(typeof khNguonGocNap==='function')khNguonGocNap(__d.goc);
     dhLoaded=kiotLoaded=dhManualLoaded=rptSlManualLoaded=siCrmLoaded=true;
     rptSlManual={};__d.sm.forEach(r=>rptSlManual[r.lead_id]=r);
     window.allRowsRaw=[];allRows=[];
