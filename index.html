@@ -6044,21 +6044,24 @@ async function mktLoadTrangThai(){
       if(!t.camp[c]||x.campaign_status==='ACTIVE')t.camp[c]=x.campaign_status;
       if(n&&(!t.nhom[c+'|'+n]||x.adset_status==='ACTIVE'))t.nhom[c+'|'+n]=x.adset_status;
       if(Number(x.cd_ns_ngay)||Number(x.cd_ns_tron_doi))t.ns[c]={ngay:Number(x.cd_ns_ngay)||0,tronDoi:Number(x.cd_ns_tron_doi)||0,cap:'cd'};
-      if(x.adset_id)(t.nhomNs[c]=t.nhomNs[c]||{})[x.adset_id]={ten:n,ngay:Number(x.nhom_ns_ngay)||0,tronDoi:Number(x.nhom_ns_tron_doi)||0,chay:x.adset_status==='ACTIVE'};});
+      if(x.adset_id)(t.nhomNs[c]=t.nhomNs[c]||{})[x.adset_id]={ten:n,ngay:Number(x.nhom_ns_ngay)||0,tronDoi:Number(x.nhom_ns_tron_doi)||0,bat:x.adset_status==='CAMPAIGN_PAUSED'||!/PAUSED|DELETED|ARCHIVED/.test(x.adset_status||'')};});
     // dòng đã xoá chỉ dùng khi cả chiến dịch / nhóm không còn trên Meta -> hiện Tắt thay vì trống
     ds.filter(xoa).forEach(x=>{const c=String(x.campaign_name||'').trim(),n=String(x.adset_name||'').trim();if(!c)return;
       if(!t.camp[c])t.camp[c]='DELETED';if(n&&!t.nhom[c+'|'+n])t.nhom[c+'|'+n]='DELETED';});
-    Object.entries(t.nhomNs).forEach(([c,o])=>Object.values(o).forEach(v=>{const k=t.nsNhom[c+'|'+v.ten]=t.nsNhom[c+'|'+v.ten]||{ngay:0,tronDoi:0};k.ngay+=v.ngay;k.tronDoi+=v.tronDoi;}));
+    Object.entries(t.nhomNs).forEach(([c,o])=>Object.values(o).forEach(v=>{const k=t.nsNhom[c+'|'+v.ten]=t.nsNhom[c+'|'+v.ten]||{ngay:0,tronDoi:0};k.tat=t.nhom[c+'|'+v.ten]!=='ACTIVE';k.ngay+=v.ngay;k.tronDoi+=v.tronDoi;}));
     mktTT=t;}catch(e){console.warn('[MKT] chưa tải được trạng thái quảng cáo:',e.message);}
 }
-// Ngân sách 1 chiến dịch: đặt ở cấp chiến dịch thì lấy số đó; đặt ở nhóm thì CỘNG các nhóm đang hiện trong bảng, KỂ CẢ NHÓM TẮT (anh Hải 30/12/2026:
-// "nhóm tắt thì phải tính vào ngân sách camp chứ") + nhóm đang chạy chưa có chi phí trong kỳ. chayNgay = phần của các nhóm đang chạy.
-function rptMktNsCamp(ten,dsNhom){
-  const c=String(ten||'').trim(),k=(mktTT.ns||{})[c];if(k)return k;
-  const hien=new Set((dsNhom||[]).map(x=>String(x||'').trim()));
-  const ns=Object.values((mktTT.nhomNs||{})[c]||{}).filter(v=>v.chay||hien.has(v.ten));
-  const cong=(a,f)=>a.reduce((s,v)=>s+v[f],0);
-  return {ngay:cong(ns,'ngay'),tronDoi:cong(ns,'tronDoi'),cap:ns.length?'nhom':'',chayNgay:cong(ns.filter(v=>v.chay),'ngay'),campChay:mktTT.camp[c]==='ACTIVE'};
+// Ngân sách 1 chiến dịch như Facebook: đặt ở cấp chiến dịch thì lấy số đó, đặt ở nhóm thì cộng các nhóm ĐANG BẬT -- nhóm tắt trừ thẳng (anh Hải
+// 30/12/2026: "nhóm tắt rồi thì camp tự trừ luôn"). tat = chiến dịch đang tắt (hiện số mờ, không vào tổng). Chiến dịch bật mà mọi nhóm tắt = 0.
+function rptMktNsCamp(ten){
+  const c=String(ten||'').trim(),k=(mktTT.ns||{})[c],bat=Object.values((mktTT.nhomNs||{})[c]||{}).filter(v=>v.bat),tat=mktTT.camp[c]!=='ACTIVE';
+  if(k)return bat.length?Object.assign({tat},k):null;
+  return {ngay:bat.reduce((a,v)=>a+v.ngay,0),tronDoi:bat.reduce((a,v)=>a+v.tronDoi,0),tat};
+}
+// TỔNG NGÂN SÁCH ĐANG CHẠY / NGÀY: mọi chiến dịch đang bật trên Facebook (kể cả chưa có chi phí trong kỳ), theo bộ lọc thương hiệu.
+function rptMktNsTong(brand){
+  return Object.keys(mktTT.camp||{}).filter(c=>mktTT.camp[c]==='ACTIVE'&&!rptMktBoQua(c)&&(!brand||detectBrand(c)===brand))
+    .reduce((a,c)=>a+((rptMktNsCamp(c)||{}).ngay||0),0);
 }
 // AD ID THEO HỘI THOẠI do QC gắn (view qc_hoi_thoai_ads, anh Hải chốt 27/11/2026): 1 dòng = 1 hội thoại Pancake từ 1/11/2026,
 // ad_id = quảng cáo GẦN NHẤT khách bấm vào / có trong đoạn chat; bình luận chỉ có bài viết -> ad_id_theo_bai (chỉ lấy khi bài chạy đúng
@@ -6573,14 +6576,14 @@ function rptMktHtml(){
       +'<td class="num">'+(x.mess?num(x.mess):'—')+'</td>'
       +'<td class="num" style="font-weight:800">'+(x.mess>0?vnd(x.spend/x.mess):'—')+'</td>';};
   const adsCamp={};Object.values(d.theoAd||{}).forEach(a=>{(adsCamp[a.camp]=adsCamp[a.camp]||[]).push(a);});
-  // ô NGÂN SÁCH/NGÀY (05/11/2026): v = {ngay, tronDoi, cap}; cap 'nhom' = cộng các nhóm, kể cả nhóm tắt (rptMktNsCamp)
+  // ô NGÂN SÁCH/NGÀY (05/11/2026): v = {ngay, tronDoi, tat}; đang tắt -> số mờ, không vào tổng đang chạy (30/12/2026)
   const oNS=v=>'<td class="num" style="white-space:nowrap">'+(!v||(!v.ngay&&!v.tronDoi)?'<span style="color:var(--muted)">—</span>'
-    :(v.ngay?'<b>'+vnd(v.ngay)+'</b>':'')+(v.tronDoi?'<div style="font-size:10.5px;color:var(--muted);font-weight:700">trọn đời '+vnd(v.tronDoi)+'</div>':'')
-      +(v.cap==='nhom'?'<div style="font-size:10px;color:var(--muted);font-weight:600" title="Ngân sách đặt ở từng nhóm — cộng các nhóm, kể cả nhóm tắt">'+(v.campChay&&v.chayNgay!==v.ngay?'đang chạy '+vnd(v.chayNgay):'tổng nhóm')+'</div>':''))+'</td>';
+    :(v.ngay?(v.tat?'<span style="color:var(--muted);font-weight:600">'+vnd(v.ngay)+'</span>':'<b>'+vnd(v.ngay)+'</b>'):'')
+      +(v.tronDoi?'<div style="font-size:10.5px;color:var(--muted);font-weight:700">trọn đời '+vnd(v.tronDoi)+'</div>':''))+'</td>';
   const bang=camps.map(function(c,ci){
     const brandTen=(RPT_MKT_BRANDS.filter(x=>x[0]===c.brand)[0]||[null,'—'])[1];
     return '<tr><td class="name">'+chamTT(mktTT.camp[String(c.ten).trim()])+String(c.ten).replace(/</g,'&lt;')+'</td>'
-      +'<td style="font-size:11px">'+brandTen+'</td>'+oNS(rptMktNsCamp(c.ten,(adsCamp[String(c.ten).trim()]||[]).map(a=>a.nhom)))+oCs(c,true)+oMua(c,'muaCamp'+ci,'Lượt mua · '+String(c.ten),adsCamp[String(c.ten).trim()]||[])+'</tr>';
+      +'<td style="font-size:11px">'+brandTen+'</td>'+oNS(rptMktNsCamp(c.ten))+oCs(c,true)+oMua(c,'muaCamp'+ci,'Lượt mua · '+String(c.ten),adsCamp[String(c.ten).trim()]||[])+'</tr>';
   }).join('');
   // bảng chi tiết theo từng quảng cáo
   const dsAd=Object.values(d.theoAd||{}).sort((a,b)=>b.spend-a.spend);
@@ -6615,7 +6618,7 @@ function rptMktHtml(){
       +'<td class="name" colspan="2"><span id="mkt-mui-c'+ci+'" style="color:var(--muted);font-size:10px;margin-right:6px">▶</span>'
       +String(c.ten).replace(/</g,'&lt;')+'<div style="font-size:10.5px;color:var(--muted);font-weight:600">'
       +(RPT_MKT_BRANDS.filter(x=>x[0]===detectBrand(c.ten))[0]||[null,''])[1]+(detectBrand(c.ten)&&RPT_MKT_BRANDS.some(x=>x[0]===detectBrand(c.ten))?' · ':'')+num(Object.keys(c.nhom).length)+' nhóm · '+num(c.soQc)+' quảng cáo'+(c.soChay?' · <span style="color:var(--green)">'+num(c.soChay)+' đang chạy</span>':'')+'</div></td>'
-      +oNS(rptMktNsCamp(c.ten,Object.keys(c.nhom)))+oCs(c,true)+oQd('qdCay'+ci,c.ten,c.dsK)+oMua(c,'muaCay'+ci,'Lượt mua · '+c.ten,c.dsK)+'</tr>';
+      +oNS(rptMktNsCamp(c.ten))+oCs(c,true)+oQd('qdCay'+ci,c.ten,c.dsK)+oMua(c,'muaCay'+ci,'Lượt mua · '+c.ten,c.dsK)+'</tr>';
     Object.values(c.nhom).filter(n=>!chiChay||n.chay||n.ads.some(a=>a.chay)).sort((x,y)=>(y.chay-x.chay)||(y.spend-x.spend)).forEach((n,ni)=>{
       const kn='c'+ci+'-n'+ni;
       bangAd+='<tr data-cha="c'+ci+'" hidden onclick="rptMktMo('+q+kn+q+')" style="cursor:pointer">'+oTT(ttN(c,n))
@@ -6656,6 +6659,7 @@ function rptMktHtml(){
   }
   const cuonAd='<div class="tbl-card" style="margin-top:16px"><div class="tbl-head"><div class="tbl-title">Chiến dịch quảng cáo</div>'
     +'<div class="tbl-count">'+num(dsCamp.length)+' chiến dịch</div>'
+    +(mktTT.luc?'<div class="tbl-count" title="Tổng ngân sách/ngày của mọi chiến dịch đang bật trên Facebook, đã trừ nhóm tắt">Đang chạy '+vnd(rptMktNsTong(rptBrand('mkt')))+'/ngày</div>':'')
     +'<span style="margin-left:auto;display:inline-flex;gap:6px;align-items:center">'
     +(mktTT.luc?'<span style="font-size:10.5px;color:var(--muted);font-weight:600">trạng thái cập nhật '+dmy(mktTT.luc.slice(0,10))+' '+new Date(mktTT.luc).toTimeString().slice(0,5)+'</span>':'')
     +'<button onclick="window._mktChiChay=false;renderReportMkt()" class="'+(chiChay?'btn-ghost':'refresh-btn')+'" style="margin:0;padding:4px 12px;font-size:11px">Tất cả</button>'
@@ -8500,10 +8504,10 @@ function renderReportSaleSi(){return rptSlRenderPage('Sỉ');}
 // Mọi lỗi JS chạy ngầm -> hiện 1 thanh đỏ ở góc màn hình kèm chỗ gây lỗi, bấm copy được.
 // Trước đây lỗi chỉ nằm trong console nên người dùng chỉ thấy "trắng tinh" mà không có manh mối nào.
 // Đổi mỗi lần đẩy bản mới (script capnhat-version.js tự ghi lại).
-const APP_VERSION='30/12 15:35';
+const APP_VERSION='30/12 15:40';
 // SỐ BẢN = số lần cập nhật app (anh Hải 07/10/2026) = số commit đã sửa index.html, tính CẢ commit này.
 // Đóng dấu: APP_BAN = (git rev-list --count HEAD -- index.html) + 1, cùng lúc với APP_VERSION.
-const APP_BAN=653;
+const APP_BAN=654;
 document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('appVer');
   if(el)el.textContent='v'+APP_BAN+' · '+APP_VERSION;});
 window._loiCuoi=null;
